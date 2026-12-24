@@ -18,7 +18,7 @@ export async function POST(request) {
   if (text.length > 4000) return json({ error: 'size' }, 413);
   let b;
   try { b = JSON.parse(text); } catch { return json({ error: 'json' }, 400); }
-  const ok = b && /^[0-9a-f]{32}$/.test(b.key) && /^[0-5]{0,2000}$/.test(b.log) && Array.isArray(b.names) && b.names.length === 2
+  const ok = b && /^[0-9a-f]{32}$/.test(b.key) && /^[0-7]{0,2000}$/.test(b.log) && Array.isArray(b.names) && b.names.length === 2
     && b.names.every(n => typeof n === 'string' && n.length > 0 && n.length <= 30) && oneOf(b.first, [0, 1, 2, 3])
     && oneOf(b.deuce, ['uno', 'oro', 'star', 'clasico']) && oneOf(b.third, ['full', 'super']) && oneOf(b.sides, [undefined, 'set', 'ambos', 'regla'])
     && (b.players === undefined || (Array.isArray(b.players) && b.players.length === 4 && b.players.every(n => typeof n === 'string' && n.length <= 12)));

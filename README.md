@@ -18,6 +18,8 @@ La bandera corta el partido antes del final: lo guarda como está (gana quien va
 
 Al terminar un set aparece un aviso con el ganador, el cambio de lado y quién saca. Queda en espera hasta tocar «Empezar set» o marcar el primer punto.
 
+Al empezar, la pantalla «¿Quién saca?» espera a que se juegue el punto del saque: ☝🏻 si saca Nosotros (orden 1, 2, 3, 4) o ✌🏻 si saca Ellos (orden 2, 1, 4, 3). Esa seña no suma punto. El orden sigue de un set al otro.
+
 ## Segundo teléfono
 
 «Mostrar en otro teléfono» da un QR y un código. El segundo teléfono muestra el mismo marcador, sin poder cambiarlo. Los dos necesitan internet; el principal sigue funcionando sin conexión y se pone al día solo.
@@ -48,3 +50,7 @@ npm run build
 ```
 
 La imagen de la cámara se procesa en el teléfono: no se graba ni se envía. Al compartir solo viajan los puntos y los nombres.
+
+## Aviso por email
+
+`api/start.js` manda un email cada vez que empieza un partido. Necesita en Vercel las variables `AGENTMAIL_API_KEY`, `AGENTMAIL_INBOX` y `NOTIFY_TO`.

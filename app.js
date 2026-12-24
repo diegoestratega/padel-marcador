@@ -8,7 +8,7 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('padel.' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('padel.' + k, JSON.stringify(v)); } catch {} }
 };
-const cfg = { players: ['', '', '', ''], first: 0, deuce: 'uno', third: 'full', sides: 'set', dist: '0.03', beep: true, ...store.get('cfg', {}) };
+const cfg = { players: ['', '', '', ''], start: 'cancha', deuce: 'uno', third: 'full', sides: 'set', dist: '0.03', beep: true, ...store.get('cfg', {}) };
 let log = store.get('log', []), state = compute(log, cfg), mode = 'setup';
 let remote = null; // marcador que llega de otro teléfono: { log, cfg, names }
 const players = () => remote ? remote.players : cfg.players; // jugadores 1 a 4; 1 y 3 juegan juntos, 2 y 4 también
@@ -22,6 +22,7 @@ const setScores = s => [...s.sets.map(x => x.g), ...(s.partial ? [s.partial] : [
 const result = (w, nm) => w === null ? 'Empate' : (/ [ye] /.test(nm[w]) ? 'Ganaron ' : 'Ganó ') + nm[w];
 // Nombres de cada lado, con el que saca resaltado
 function who(t, s, nm) {
+  $('pick' + t).textContent = 'Saca ' + (players()[t] || nm[t]);
   const pl = players(), on = i => !s.over && s.player === i + 1;
   const named = pl[t] || pl[t + 2];
   const rows = named ? [t, t + 2].map(i => [pl[i] || 'Jugador ' + (i + 1), on(i)]) : [[nm[t], false]];
@@ -62,7 +63,8 @@ function render() {
     $('t' + t).classList.toggle('won', s.over && s.lead !== 1 - t);
   });
   $('sets').innerHTML = setScores(s).map(g => `<li><b>${g[0]}</b><b>${g[1]}</b></li>`).join('');
-  $('banner').textContent = s.over ? result(s.lead, nm) : s.golden ? 'Punto de oro' : s.change ? 'Cambio de lado' : s.tb ? 'Tie-break' : '';
+  $('board').classList.toggle('choose', s.waiting);
+  $('banner').textContent = s.waiting ? '¿Quién saca?' : s.over ? result(s.lead, nm) : s.golden ? 'Punto de oro' : s.change ? 'Cambio de lado' : s.tb ? 'Tie-break' : '';
   $('board').classList.toggle('over', s.over);
   setScreen(s, nm);
   if (!remote) { store.set('log', log); share(); }
@@ -76,7 +78,14 @@ function toast(txt, ms = 2500) {
 function flash(t) {
   const e = $('t' + t); e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash');
 }
+// Partido nuevo: si el saque se decide en la cancha, arranca en "¿Quién saca?"
+function newMatch() {
+  store.set('match', randomId());
+  log = cfg.start === 'cancha' ? [] : [6 + +cfg.start];
+}
+function matchStarted() { if (!state.waiting && !state.over) announce(); }
 function point(t) {
+  if (state.waiting) { log = [6 + t]; render(); flash(t); beep(t + 1); toast('Saca ' + (players()[t] || names()[t]) + '. Empieza el partido', 3500); return matchStarted(); }
   if (state.over) return;
   log.push(t); render(); flash(t); beep(t + 1);
   if (state.over) saveMatch();
@@ -87,7 +96,10 @@ function undo() {
     log.pop(); render(); return toast('El partido sigue');
   }
   const i = log.findLastIndex(x => x < 2);
-  if (i < 0) return toast('No hay puntos para borrar');
+  if (i < 0) {
+    if (cfg.start !== 'cancha' || state.waiting) return toast('No hay puntos para borrar');
+    log = []; render(); return beep(3);
+  }
   if (state.winner !== null) store.set('hist', store.get('hist', []).slice(1));
   log = log.filter((x, k) => k < i || (k > i && x !== 5)); render(); beep(3); toast('Último punto borrado');
 }
@@ -181,16 +193,44 @@ function onHand(h, k) {
 
 /* ---------- segundo teléfono ---------- */
 let viewer = null;
+const randomId = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
 const sender = new Sender(ok => { if (mode === 'board') toast(ok ? 'El otro teléfono está al día' : 'Sin internet: el otro teléfono quedó atrasado', 4000); });
 function myKey() {
   let k = store.get('key', '');
-  if (!/^[0-9a-f]{32}$/.test(k)) { k = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); store.set('key', k); }
+  if (!/^[0-9a-f]{32}$/.test(k)) { k = randomId(); store.set('key', k); }
   return k;
 }
 function share() {
-  if (cfg.share && mode === 'board') sender.send({ key: myKey(), log: log.join(''), names: names(), players: cfg.players, first: cfg.first, deuce: cfg.deuce, third: cfg.third, sides: cfg.sides });
+  if (cfg.share && mode === 'board') sender.send({ key: myKey(), log: log.join(''), names: names(), players: cfg.players, first: 0, deuce: cfg.deuce, third: cfg.third, sides: cfg.sides });
 }
 setInterval(share, 20000);
+
+/* ---------- aviso por email de partido nuevo ---------- */
+// Un aviso por partido. Si no hay internet queda pendiente y se manda después.
+function announce() {
+  const id = store.get('match', '');
+  if (!id || store.get('told', '') === id) return;
+  store.set('told', id);
+  store.set('mail', [...store.get('mail', []), { id, at: Date.now(), players: cfg.players }].slice(-5));
+  sendMail();
+}
+let mailing = false;
+async function sendMail() {
+  if (mailing) return;
+  mailing = true;
+  for (const m of store.get('mail', [])) {
+    let done = Date.now() - m.at > 86400000;
+    if (!done) try {
+      const r = await fetch('./api/start', { method: 'POST', body: JSON.stringify(m), signal: AbortSignal.timeout(12000) });
+      done = r.ok || (r.status >= 400 && r.status < 500);
+    } catch {}
+    if (!done) break;
+    store.set('mail', store.get('mail', []).filter(x => x.id !== m.id));
+  }
+  mailing = false;
+}
+addEventListener('online', sendMail);
+setInterval(sendMail, 60000);
 async function openShare() {
   cfg.share = true; store.set('cfg', cfg);
   const code = await codeFor(myKey()), url = location.origin + '/?ver=' + code;
@@ -239,15 +279,15 @@ function show(m) {
   full(); keepAwake(); startCamera(); if (m === 'board') render();
 }
 function fillSetup() {
-  for (const k of ['first', 'deuce', 'third', 'sides', 'dist']) $(k).value = cfg[k];
+  for (const k of ['start', 'deuce', 'third', 'sides', 'dist']) $(k).value = cfg[k];
   [0, 1, 2, 3].forEach(i => { $('p' + i).value = cfg.players[i]; });
   $('beep').checked = cfg.beep; $('vercode').value = store.get('ver', '');
-  [0, 1, 2, 3].forEach(i => $('first').options[i].text = `${i + 1} · ${cfg.players[i] || ['Nosotros', 'Ellos'][i % 2]}`);
+  [0, 1].forEach(i => $('start').options[i + 1].text = cfg.players[i] || ['Nosotros', 'Ellos'][i]);
   state = compute(log, cfg);
   const open = log.length && !state.over;
   $('resume').hidden = !open;
   $('resume').textContent = `Seguir partido (${[...state.sets.map(x => x.g.join('-')), state.games.join('-')].join(', ')})`;
-  $('start').className = open ? 'btn' : 'btn main';
+  $('go').className = open ? 'btn' : 'btn main';
   $('hist').innerHTML = '';
   for (const h of store.get('hist', []).slice(0, 10)) {
     const li = document.createElement('li'), txt = document.createElement('span'), x = document.createElement('button');
@@ -264,12 +304,12 @@ function fillSetup() {
 }
 $('form').addEventListener('change', () => {
   cfg.players = [0, 1, 2, 3].map(i => $('p' + i).value.trim().replace(/\s+/g, ' ').slice(0, 12));
-  for (const k of ['deuce', 'third', 'sides', 'dist']) cfg[k] = $(k).value;
-  cfg.first = +$('first').value; cfg.beep = $('beep').checked;
+  for (const k of ['start', 'deuce', 'third', 'sides', 'dist']) cfg[k] = $(k).value;
+  cfg.beep = $('beep').checked;
   store.set('cfg', cfg); fillSetup();
 });
 $('form').addEventListener('submit', e => e.preventDefault());
-$('start').onclick = () => { log = []; show('board'); };
+$('go').onclick = () => { newMatch(); show('board'); matchStarted(); };
 $('resume').onclick = () => show('board');
 $('test').onclick = () => show('test');
 $('tback').onclick = $('menu').onclick = () => show('setup');
@@ -283,7 +323,7 @@ $('seserve').onclick = () => { if (mode === 'board') swapServer(); };
 $('end').onclick = () => state.over ? toast('El partido ya terminó') : $('ask').showModal();
 $('no').onclick = () => $('ask').close();
 $('finish').onclick = () => { $('ask').close(); finish(); };
-$('again').onclick = $('yes').onclick = () => { $('ask').close(); log = []; holder.reset(); render(); };
+$('again').onclick = $('yes').onclick = () => { $('ask').close(); newMatch(); holder.reset(); render(); matchStarted(); };
 [0, 1].forEach(t => $('t' + t).onclick = e => { full(); keepAwake(); if (mode === 'view') return; e.target.closest('[data-swap]') && state.server === t ? swapServer() : point(t); });
 addEventListener('keydown', e => {
   if (mode !== 'board' || e.repeat || $('ask').open) return;
@@ -291,6 +331,7 @@ addEventListener('keydown', e => {
   if (f) { e.preventDefault(); ACT[f](); }
 });
 show('setup');
+sendMail();
 const ver = new URLSearchParams(location.search).get('ver');
 if (ver) { history.replaceState(null, '', './'); startView(ver); if (document.fullscreenEnabled) toast('Tocá la pantalla para verla completa', 5000); }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});

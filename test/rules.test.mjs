@@ -26,7 +26,12 @@ A(C(G(0),c).change);A(!C(G(0,2),c).change);A(C(G(0,3),c).change);
 // saque por jugador
 const pl=(l,x={})=>C(l,{...c,...x}).player;
 const seq=(f,k=9)=>Array.from({length:k},(_,i)=>pl(Array.from({length:i},(_,j)=>G(j%2)).flat(),{first:f}));
-A.deepEqual(seq(0),[1,2,3,4,1,2,3,4,1]);A.deepEqual(seq(1,4),[2,3,4,1]);A.deepEqual(seq(2,4),[3,4,1,2]);A.deepEqual(seq(3,4),[4,1,2,3]);
+A.deepEqual(seq(0),[1,2,3,4,1,2,3,4,1]);A.deepEqual(seq(1),[2,1,4,3,2,1,4,3,2]);A.deepEqual(seq(2,4),[3,4,1,2]);
+const sq=(f,k)=>Array.from({length:k},(_,i)=>C([f,...Array.from({length:i},(_,j)=>G(j%3?0:1)).flat()],{...c,first:0}).player);
+A.deepEqual(sq(6,9),[1,2,3,4,1,2,3,4,1]);A.deepEqual(sq(7,9),[2,1,4,3,2,1,4,3,2]);
+A.deepEqual([12,13,14].map(k=>C([7,...G(0,k-6),...G(1,0)],c).player),[4,3,2]);
+A(C([],c).waiting);A(!C([6],c).waiting);A(!C([7],c).waiting);A(!C([0],c).waiting);A.deepEqual(C([7],c).label,['0','0']);A.equal(C([7],c).server,1);
+{const k=[];for(let i=0;i<9;i++)k.push(C([7,...t,...Array.from({length:i},(_,j)=>j%2)],c).player);A.deepEqual(k,[2,1,1,4,4,3,3,2,2]);A.equal(C([7,...t,...Array(7).fill(0)],c).player,1);}
 A.equal(pl([2]),3);A.equal(pl([2,2]),1);A.equal(pl([2,...G(0)]),2);A.equal(pl([2,...G(0,2)]),1);A.equal(pl([3]),1);A.equal(pl([3,...G(0)]),4);
 {const p=[];for(let i=0;i<9;i++)p.push(C([...t,...Array.from({length:i},(_,k)=>k%2)],c).player);A.deepEqual(p,[1,2,2,3,3,4,4,1,1]);}
 A.equal(pl([...t,...Array(7).fill(0)]),2);
