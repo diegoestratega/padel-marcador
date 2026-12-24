@@ -94,7 +94,7 @@ body[data-mode=setup] :is(#board,#testbox),body[data-mode=board] :is(#setup,#tes
 
 #ask{margin:auto;padding:26px 24px 16px;border:0;border-radius:14px;background:#1A232C;color:var(--line);width:min(92vw,380px)}
 #ask::backdrop{background:rgba(10,15,20,.7)}
-#ask h2{font-size:32px;line-height:1}#ask p{color:#B4C0CB;margin:8px 0 18px}
+#ask h2{font-size:32px;line-height:1;margin-bottom:18px}
 #testbox{position:fixed;inset:0;overflow:hidden}
 #testbox video{width:100%;height:100%;object-fit:contain;transform:scaleX(-1);background:#000}
 #tinfo{position:absolute;left:0;right:0;bottom:0;padding:14px 18px;background:rgba(10,15,20,.86);display:grid;grid-template-columns:auto 1fr auto;gap:2px 16px;align-items:center}
@@ -137,7 +137,7 @@ body[data-mode=setup] :is(#board,#testbox),body[data-mode=board] :is(#setup,#tes
     <ul id="sets"></ul>
     <div class="tools">
       <button id="undo" aria-label="Borrar último punto"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
-      <button id="reset" aria-label="Empezar de cero"><svg viewBox="0 0 24 24"><path d="M20 5v6h-6M19.5 11A8 8 0 1 0 20 15"/></svg></button>
+      <button id="end" aria-label="Terminar o empezar de cero"><svg viewBox="0 0 24 24"><path d="M6 21V4M6 5h12l-3 4 3 4H6"/></svg></button>
       <button id="menu" aria-label="Menú"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     </div>
   </div>
@@ -148,7 +148,7 @@ body[data-mode=setup] :is(#board,#testbox),body[data-mode=board] :is(#setup,#tes
 <div id="testbox">
   <div id="tinfo"><div id="tsign"></div><div><div id="tmsg">Cargando la cámara</div><small id="tsize"></small><small id="tlast"></small></div><button class="btn" id="tback">Volver</button></div>
 </div>
-<dialog id="ask"><h2>¿Empezar de cero?</h2><p>Se borra el marcador de este partido.</p><button class="btn main" id="yes">Empezar de cero</button><button class="btn" id="no">Seguir jugando</button></dialog>
+<dialog id="ask"><h2>¿Cortar el partido?</h2><button class="btn main" id="finish">Terminar y guardar</button><button class="btn" id="yes">Empezar de cero sin guardar</button><button class="btn" id="no">Seguir jugando</button></dialog>
 <div id="toast" role="status"></div>
 <script type="module" src="app.js"></script>
 </body>

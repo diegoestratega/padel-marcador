@@ -31,6 +31,12 @@ A.equal(pl([2]),3);A.equal(pl([2,2]),1);A.equal(pl([2,...G(0)]),2);A.equal(pl([2
 {const p=[];for(let i=0;i<9;i++)p.push(C([...t,...Array.from({length:i},(_,k)=>k%2)],c).player);A.deepEqual(p,[1,2,2,3,3,4,4,1,1]);}
 A.equal(pl([...t,...Array(7).fill(0)]),2);
 A.deepEqual(C([0,2,0],c).label,['30','0']);
+// fin por tiempo
+const e=(l,x={})=>{const q=C([...l,4],{...c,...x});A(q.over);A(q.ended);return [q.lead,q.partial]};
+A.deepEqual(e([0]),[null,null]);A.deepEqual(e([...G(0,2),...G(1),1,1,1]),[0,[2,1]]);A.deepEqual(e([...G(0),...G(1)]),[null,[1,1]]);
+A.deepEqual(e([...G(0,6),...G(1,3)]),[0,[0,3]]);A.deepEqual(e([...G(0,6),...G(1,6),...G(1)]),[1,[0,1]]);A.deepEqual(e(G(1,6)),[1,null]);
+A.deepEqual(e([...t,1,1,0]),[1,[6,6]]);A.deepEqual(e([...G(0,6),...G(1,6),0,0,1],{third:'super'}),[0,[2,1]]);
+A.deepEqual(C([...G(0,2),4,1,1,1,1],c).games,[2,0]);A.equal(C([...G(0,12),4],c).ended,false);A.equal(C(G(0,12),c).lead,0);A(!C([0],c).over);
 // random invariants
 for(let k=0;k<20000;k++){const l=[];const cf={first:k%2,deuce:['uno','oro','star','clasico'][k%4],third:k%3?'full':'super'};let st;do{l.push(+(Math.random()<.5));st=C(l.slice(),cf)}while(st.winner===null&&l.length<600&&k<300);if(k<300){A(st.winner!==null);A.equal(st.won[st.winner],2);for(const x of st.sets){const h=Math.max(...x.g),m=Math.min(...x.g);A((h===6&&m<=4)||(h===7&&m>=5)||(h>=10&&h-m>=2),JSON.stringify(x))}}else break}
 // holder

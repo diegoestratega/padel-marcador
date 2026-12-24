@@ -11,20 +11,22 @@ let log = store.get('log', []), state = compute(log, cfg), mode = 'setup';
 const names = () => [cfg.n0 || 'Nosotros', cfg.n1 || 'Ellos'];
 
 /* ---------- marcador ---------- */
+const setScores = s => [...s.sets.map(x => x.g), ...(s.partial ? [s.partial] : [])];
+const result = (w, nm) => w === null ? 'Empate' : 'Ganó ' + nm[w];
 function render() {
   state = compute(log, cfg);
   const s = state, nm = names();
   [0, 1].forEach(t => {
     $('name' + t).textContent = nm[t];
-    $('pts' + t).textContent = s.winner === null ? s.label[t] : s.won[t];
-    $('games' + t).textContent = s.winner !== null ? '' : s.sup ? '' : s.games[t];
-    $('gl' + t).textContent = s.winner !== null ? 'sets' : s.sup ? 'super tie-break' : 'games';
-    $('serve' + t).innerHTML = s.winner === null && s.server === t ? `Saca <b>${s.player}</b>` : '';
-    $('t' + t).classList.toggle('won', s.winner === t);
+    $('pts' + t).textContent = s.over ? (s.sets.length ? s.won : s.games)[t] : s.label[t];
+    $('games' + t).textContent = s.over || s.sup ? '' : s.games[t];
+    $('gl' + t).textContent = s.over ? '' : s.sup ? 'super tie-break' : 'games';
+    $('serve' + t).innerHTML = !s.over && s.server === t ? `Saca <b>${s.player}</b>` : '';
+    $('t' + t).classList.toggle('won', s.over && s.lead !== 1 - t);
   });
-  $('sets').innerHTML = s.sets.map(x => `<li><b>${x.g[0]}</b><b>${x.g[1]}</b></li>`).join('');
-  $('banner').textContent = s.winner !== null ? 'Ganó ' + nm[s.winner] : s.golden ? 'Punto de oro' : s.change ? 'Cambio de lado' : s.tb ? 'Tie-break' : '';
-  $('board').classList.toggle('over', s.winner !== null);
+  $('sets').innerHTML = setScores(s).map(g => `<li><b>${g[0]}</b><b>${g[1]}</b></li>`).join('');
+  $('banner').textContent = s.over ? result(s.lead, nm) : s.golden ? 'Punto de oro' : s.change ? 'Cambio de lado' : s.tb ? 'Tie-break' : '';
+  $('board').classList.toggle('over', s.over);
   store.set('log', log);
 }
 
@@ -37,23 +39,33 @@ function flash(t) {
   const e = $('t' + t); e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash');
 }
 function point(t) {
-  if (state.winner !== null) return;
+  if (state.over) return;
   log.push(t); render(); flash(t); beep(t + 1);
-  if (state.winner !== null) saveMatch();
+  if (state.over) saveMatch();
 }
 function undo() {
+  if (state.ended) { // se había cortado por tiempo: el partido sigue
+    store.set('hist', store.get('hist', []).slice(1));
+    log.pop(); render(); return toast('El partido sigue');
+  }
   const i = log.findLastIndex(x => x < 2);
   if (i < 0) return toast('No hay puntos para borrar');
   if (state.winner !== null) store.set('hist', store.get('hist', []).slice(1));
   log.splice(i, 1); render(); beep(3); toast('Último punto borrado');
 }
+// Corta el partido antes del final y lo guarda como está
+function finish() {
+  if (state.over) return;
+  if (!log.some(x => x < 2)) return toast('Todavía no hay puntos');
+  log.push(4); render(); saveMatch();
+}
 function saveMatch() {
   const h = store.get('hist', []);
-  h.unshift({ d: Date.now(), n: names(), w: state.winner, s: state.sets.map(x => x.g.join('-')).join('  ') });
+  h.unshift({ d: Date.now(), n: names(), w: state.lead, t: state.ended, s: setScores(state).map(g => g.join('-')).join('  ') || '0-0' });
   store.set('hist', h.slice(0, 50));
 }
 // Cambia el orden dentro de la pareja que saca (1 por 3, o 2 por 4)
-function swapServer() { if (state.winner === null) { log.push(2 + state.server); render(); } }
+function swapServer() { if (!state.over) { log.push(2 + state.server); render(); } }
 const ACT = { one: () => point(0), two: () => point(1), five: undo };
 
 /* ---------- sonido ---------- */
@@ -125,7 +137,7 @@ function onHand(h, k) {
     $('tmsg').textContent = h.sign ? 'La veo' : h.size ? (h.near ? 'Veo la mano, no la seña' : 'Muy lejos para este ajuste') : 'No veo ninguna mano';
     $('tsize').textContent = h.size ? 'Tamaño de la mano: ' + (h.size * 100).toFixed(1) : '';
     if (k.fire) { beep({ one: 1, two: 2, five: 3 }[k.fire]); $('tlast').textContent = 'Última seña aceptada: ' + EMO[k.fire]; }
-  } else if (k.fire && !$('ask').open) ACT[k.fire]();
+  } else if (k.fire && !$('ask').open && !state.ended) ACT[k.fire]();
 }
 
 /* ---------- pantalla siempre encendida ---------- */
@@ -150,14 +162,14 @@ function fillSetup() {
   $('beep').checked = cfg.beep;
   [0, 1, 2, 3].forEach(i => $('first').options[i].text = `Jugador ${i + 1} (${names()[i % 2]})`);
   state = compute(log, cfg);
-  const open = log.length && state.winner === null;
+  const open = log.length && !state.over;
   $('resume').hidden = !open;
   $('resume').textContent = `Seguir partido (${[...state.sets.map(x => x.g.join('-')), state.games.join('-')].join(', ')})`;
   $('start').className = open ? 'btn' : 'btn main';
   $('hist').innerHTML = '';
   for (const h of store.get('hist', []).slice(0, 10)) {
     const li = document.createElement('li');
-    li.textContent = `${new Date(h.d).toLocaleDateString('es', { day: 'numeric', month: 'short' })} · Ganó ${h.n[h.w]} · ${h.s}`;
+    li.textContent = `${new Date(h.d).toLocaleDateString('es', { day: 'numeric', month: 'short' })} · ${result(h.w, h.n)} · ${h.s}${h.t ? ' (por tiempo)' : ''}`;
     $('hist').append(li);
   }
   $('histbox').hidden = !$('hist').children.length;
@@ -174,8 +186,9 @@ $('resume').onclick = () => show('board');
 $('test').onclick = () => show('test');
 $('tback').onclick = $('menu').onclick = () => show('setup');
 $('undo').onclick = undo;
-$('reset').onclick = () => $('ask').showModal();
+$('end').onclick = () => state.over ? toast('El partido ya terminó') : $('ask').showModal();
 $('no').onclick = () => $('ask').close();
+$('finish').onclick = () => { $('ask').close(); finish(); };
 $('again').onclick = $('yes').onclick = () => { $('ask').close(); log = []; holder.reset(); render(); };
 [0, 1].forEach(t => $('t' + t).onclick = e => { full(); e.target.closest('.serve') && state.server === t ? swapServer() : point(t); });
 addEventListener('keydown', e => {

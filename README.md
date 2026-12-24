@@ -14,6 +14,8 @@ La seña se sostiene alrededor de 1 segundo. También se puede tocar la pantalla
 
 El saque se muestra por jugador: 1 y 3 son Nosotros, 2 y 4 son Ellos. Al tocar «Saca» se cambia por el compañero.
 
+La bandera corta el partido antes del final: lo guarda como está (gana quien va arriba en sets, después en games) o empieza de cero.
+
 ## Reglas por defecto
 
 - En 40 iguales: 1 ventaja; si vuelve a iguales, punto de oro.
