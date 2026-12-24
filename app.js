@@ -1,4 +1,4 @@
-import { compute, phrase } from './engine.js';
+import { compute } from './engine.js';
 import { Finder, Holder } from './signs.js';
 
 const $ = id => document.getElementById(id);
@@ -6,7 +6,7 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('padel.' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('padel.' + k, JSON.stringify(v)); } catch {} }
 };
-const cfg = { n0: 'Nosotros', n1: 'Ellos', first: 0, deuce: 'uno', third: 'full', dist: '0.03', beep: true, listen: false, ...store.get('cfg', {}) };
+const cfg = { n0: 'Nosotros', n1: 'Ellos', first: 0, deuce: 'uno', third: 'full', dist: '0.03', beep: true, ...store.get('cfg', {}) };
 let log = store.get('log', []), state = compute(log, cfg), mode = 'setup';
 const names = () => [cfg.n0 || 'Nosotros', cfg.n1 || 'Ellos'];
 
@@ -19,8 +19,7 @@ function render() {
     $('pts' + t).textContent = s.winner === null ? s.label[t] : s.won[t];
     $('games' + t).textContent = s.winner !== null ? '' : s.sup ? '' : s.games[t];
     $('gl' + t).textContent = s.winner !== null ? 'sets' : s.sup ? 'super tie-break' : 'games';
-    $('serve' + t).textContent = s.winner === null && s.server === t ? (s.golden ? 'Saca · elige el resto' : 'Saca · ' + s.side) : '';
-    $('t' + t).classList.toggle('serving', s.winner === null && s.server === t);
+    $('serve' + t).innerHTML = s.winner === null && s.server === t ? `Saca <b>${s.player}</b>` : '';
     $('t' + t).classList.toggle('won', s.winner === t);
   });
   $('sets').innerHTML = s.sets.map(x => `<li><b>${x.g[0]}</b><b>${x.g[1]}</b></li>`).join('');
@@ -43,18 +42,21 @@ function point(t) {
   if (state.winner !== null) saveMatch();
 }
 function undo() {
-  if (!log.length) return toast('No hay puntos para borrar');
+  const i = log.findLastIndex(x => x < 2);
+  if (i < 0) return toast('No hay puntos para borrar');
   if (state.winner !== null) store.set('hist', store.get('hist', []).slice(1));
-  log.pop(); render(); beep(3); toast('Último punto borrado');
+  log.splice(i, 1); render(); beep(3); toast('Último punto borrado');
 }
 function saveMatch() {
   const h = store.get('hist', []);
   h.unshift({ d: Date.now(), n: names(), w: state.winner, s: state.sets.map(x => x.g.join('-')).join('  ') });
   store.set('hist', h.slice(0, 50));
 }
-const ACT = { one: () => point(0), five: () => point(1), down: undo, two: say };
+// Cambia el orden dentro de la pareja que saca (1 por 3, o 2 por 4)
+function swapServer() { if (state.winner === null) { log.push(2 + state.server); render(); } }
+const ACT = { one: () => point(0), two: () => point(1), five: undo };
 
-/* ---------- sonido y voz ---------- */
+/* ---------- sonido ---------- */
 let ac;
 function beep(n) {
   if (!cfg.beep || !ac) return;
@@ -66,37 +68,6 @@ function beep(n) {
     o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 0.15);
   }
 }
-function speak(txt) {
-  if (!window.speechSynthesis) return toast(txt, 6000);
-  const vs = speechSynthesis.getVoices().map(v => [v, v.lang.replace('_', '-')]);
-  const v = ['es-AR', 'es-US', 'es-419', 'es-MX', 'es-ES', 'es'].map(l => vs.find(x => x[1].startsWith(l))).find(Boolean);
-  const u = new SpeechSynthesisUtterance(txt);
-  u.lang = v ? v[1] : 'es-US'; if (v) u.voice = v[0];
-  u.rate = 0.95; u.volume = 1;
-  speaking = true; stopListen();
-  u.onend = u.onerror = () => { speaking = false; startListen(); };
-  speechSynthesis.cancel(); speechSynthesis.speak(u);
-}
-function say() { const t = phrase(state, names()); toast(t, 5000); speak(t); }
-
-/* ---------- escuchar "¿cómo vamos?" (experimental) ---------- */
-let rec = null, speaking = false;
-const ASK = /c[oó]mo (vamos|va|van|estamos|est[aá])|cu[aá]nto (vamos|va|van|estamos)|marcador|puntaje|resultado/i;
-function startListen() {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!cfg.listen || mode !== 'board' || speaking || rec || !SR) return;
-  rec = new SR(); rec.lang = 'es-US'; rec.continuous = true; rec.interimResults = true;
-  let done = false;
-  rec.onresult = e => {
-    const t = [...e.results].slice(e.resultIndex).map(r => r[0].transcript).join(' ');
-    if (!done && ASK.test(t)) { done = true; say(); }
-  };
-  rec.onerror = e => { if (e.error === 'not-allowed') { cfg.listen = false; toast('Sin permiso de micrófono'); } };
-  rec.onend = () => { rec = null; setTimeout(startListen, 600); };
-  try { rec.start(); } catch { rec = null; }
-}
-function stopListen() { if (rec) { const r = rec; rec = null; r.onend = r.onresult = null; try { r.abort(); } catch {} } }
-
 /* ---------- cámara ---------- */
 const video = $('video'), holder = new Holder(), finder = new Finder();
 const crop = document.createElement('canvas'), cx = crop.getContext('2d');
@@ -143,18 +114,18 @@ function tick() {
   } catch (e) { console.error(e); return; }
   onHand(h, holder.update(h.sign, now));
 }
-const EMO = { one: '☝🏻', five: '✋🏻', two: '✌🏻', down: '👎🏻' };
+const EMO = { one: '☝🏻', two: '✌🏻', five: '✋🏻' };
 function onHand(h, k) {
   $('cam').style.setProperty('--p', k.p);
   $('cam').classList.toggle('seen', h.near);
   $('t0').style.setProperty('--p', mode === 'board' && k.sign === 'one' ? k.p : 0);
-  $('t1').style.setProperty('--p', mode === 'board' && k.sign === 'five' ? k.p : 0);
+  $('t1').style.setProperty('--p', mode === 'board' && k.sign === 'two' ? k.p : 0);
   if (mode === 'test') {
     $('tsign').textContent = h.sign ? EMO[h.sign] : '';
     $('tmsg').textContent = h.sign ? 'La veo' : h.size ? (h.near ? 'Veo la mano, no la seña' : 'Muy lejos para este ajuste') : 'No veo ninguna mano';
     $('tsize').textContent = h.size ? 'Tamaño de la mano: ' + (h.size * 100).toFixed(1) : '';
-    if (k.fire) { beep({ one: 1, five: 2, down: 3, two: 1 }[k.fire]); $('tlast').textContent = 'Última seña aceptada: ' + EMO[k.fire]; if (k.fire === 'two') speak('Te veo bien. Así va a sonar el marcador.'); }
-  } else if (k.fire) ACT[k.fire]();
+    if (k.fire) { beep({ one: 1, two: 2, five: 3 }[k.fire]); $('tlast').textContent = 'Última seña aceptada: ' + EMO[k.fire]; }
+  } else if (k.fire && !$('ask').open) ACT[k.fire]();
 }
 
 /* ---------- pantalla siempre encendida ---------- */
@@ -169,15 +140,15 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && mo
 /* ---------- pantallas ---------- */
 function show(m) {
   mode = m; document.body.dataset.mode = m; holder.reset();
-  if (m === 'setup') { stopListen(); stream?.getTracks().forEach(t => t.stop()); stream = null; lock?.release?.(); lock = null; fillSetup(); return; }
+  if (m === 'setup') { $('ask').close(); stream?.getTracks().forEach(t => t.stop()); stream = null; lock?.release?.(); lock = null; fillSetup(); return; }
   $(m === 'test' ? 'testbox' : 'cam').prepend(video);
   ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume();
-  full(); keepAwake(); startCamera(); if (m === 'board') { render(); startListen(); }
+  full(); keepAwake(); startCamera(); if (m === 'board') render();
 }
 function fillSetup() {
   for (const k of ['n0', 'n1', 'first', 'deuce', 'third', 'dist']) $(k).value = cfg[k];
-  $('beep').checked = cfg.beep; $('listen').checked = cfg.listen;
-  $('first').options[0].text = names()[0]; $('first').options[1].text = names()[1];
+  $('beep').checked = cfg.beep;
+  [0, 1, 2, 3].forEach(i => $('first').options[i].text = `Jugador ${i + 1} (${names()[i % 2]})`);
   state = compute(log, cfg);
   const open = log.length && state.winner === null;
   $('resume').hidden = !open;
@@ -194,7 +165,7 @@ function fillSetup() {
 $('form').addEventListener('change', () => {
   for (const k of ['n0', 'n1']) cfg[k] = $(k).value.trim().slice(0, 14);
   for (const k of ['deuce', 'third', 'dist']) cfg[k] = $(k).value;
-  cfg.first = +$('first').value; cfg.beep = $('beep').checked; cfg.listen = $('listen').checked;
+  cfg.first = +$('first').value; cfg.beep = $('beep').checked;
   store.set('cfg', cfg); fillSetup();
 });
 $('form').addEventListener('submit', e => e.preventDefault());
@@ -202,14 +173,15 @@ $('start').onclick = () => { log = []; show('board'); };
 $('resume').onclick = () => show('board');
 $('test').onclick = () => show('test');
 $('tback').onclick = $('menu').onclick = () => show('setup');
-$('undo').onclick = undo; $('say').onclick = say;
-$('again').onclick = () => { log = []; render(); };
-[0, 1].forEach(t => $('t' + t).onclick = () => { full(); point(t); });
+$('undo').onclick = undo;
+$('reset').onclick = () => $('ask').showModal();
+$('no').onclick = () => $('ask').close();
+$('again').onclick = $('yes').onclick = () => { $('ask').close(); log = []; holder.reset(); render(); };
+[0, 1].forEach(t => $('t' + t).onclick = e => { full(); e.target.closest('.serve') && state.server === t ? swapServer() : point(t); });
 addEventListener('keydown', e => {
-  if (mode !== 'board' || e.repeat) return;
-  const f = { ArrowLeft: 'one', PageUp: 'one', 1: 'one', ArrowRight: 'five', PageDown: 'five', 5: 'five', ArrowDown: 'down', Backspace: 'down', ArrowUp: 'two' }[e.key];
+  if (mode !== 'board' || e.repeat || $('ask').open) return;
+  const f = { ArrowLeft: 'one', PageUp: 'one', 1: 'one', ArrowRight: 'two', PageDown: 'two', 2: 'two', ArrowDown: 'five', Backspace: 'five', 5: 'five' }[e.key];
   if (f) { e.preventDefault(); ACT[f](); }
 });
-window.speechSynthesis?.getVoices();
 show('setup');
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});

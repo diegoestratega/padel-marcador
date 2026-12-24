@@ -24,11 +24,6 @@ export function readHand(lm, wl, W, H) {
   if (i && m && r && p) { if (up(0, 9) > 0.5) sign = 'five'; }
   else if (i && !m && !r && !p) { if (up(5, 8) > 0.6) sign = 'one'; }
   else if (i && m && !r && !p) { if (up(5, 8) > 0.5) sign = 'two'; }
-  else if (!i && !m && !r && !p) {
-    const thumb = angle(wl[2], wl[3], wl[4]) > 145 && d(4, 5) > d(5, 17) * 0.7;
-    const lowest = [0, 5, 9, 13, 17, 8, 12, 16, 20].every(k => lm[4].y > lm[k].y);
-    if (thumb && lowest && up(2, 4) < -0.7) sign = 'down';
-  }
   return { sign, size };
 }
 
@@ -80,9 +75,9 @@ export class Holder {
     else if (now - this.seen > gap || !this.cur) { this.cur = sign; this.start = this.seen = now; this.count = 1; }
     if (now - this.any > 400) this.armed = true;
     if (!this.cur || !this.armed) return { sign: null, p: 0, fire: null };
-    const isPoint = this.cur === 'one' || this.cur === 'five';
+    const isPoint = this.cur !== 'five';
     if (isPoint && now < this.nextPoint) { this.start = now; return { sign: null, p: 0, fire: null }; }
-    const need = this.cur === 'down' ? this.hold * 1.4 : this.hold;
+    const need = isPoint ? this.hold : this.hold * 1.7; // borrar pide más tiempo: la mano abierta es común
     const p = Math.min(1, (now - this.start) / need);
     if (p < 1 || sign !== this.cur || this.count < 3) return { sign: this.cur, p, fire: null };
     this.armed = false;

@@ -7,11 +7,12 @@ App: https://padel-marcador-iota.vercel.app
 | Seña | Acción |
 | --- | --- |
 | ☝🏻 | Punto de Nosotros |
-| ✋🏻 | Punto de Ellos |
-| ✌🏻 | Dice el marcador en voz alta |
-| 👎🏻 | Borra el último punto |
+| ✌🏻 | Punto de Ellos |
+| ✋🏻 | Borra el último punto (se sostiene un poco más) |
 
 La seña se sostiene alrededor de 1 segundo. También se puede tocar la pantalla.
+
+El saque se muestra por jugador: 1 y 3 son Nosotros, 2 y 4 son Ellos. Al tocar «Saca» se cambia por el compañero.
 
 ## Reglas por defecto
 
@@ -21,9 +22,9 @@ La seña se sostiene alrededor de 1 segundo. También se puede tocar la pantalla
 
 ## Archivos
 
-- `engine.js`: reglas del marcador y frase en español
+- `engine.js`: reglas del marcador y rotación del saque
 - `signs.js`: lectura de las señas y tiempo de espera
-- `app.js`: cámara, sonido, voz y pantallas
+- `app.js`: cámara, sonido y pantallas
 - `index.html`: diseño
 - `sw.js`: funcionamiento sin internet
 - `build.sh`: arma la carpeta `dist` y descarga el modelo de manos de Google (MediaPipe)

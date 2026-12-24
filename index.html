@@ -25,11 +25,15 @@ body[data-mode=setup] :is(#board,#testbox),body[data-mode=board] :is(#setup,#tes
 .team>*{position:absolute;left:0;right:0}
 .top{top:4cqh;display:flex;justify-content:center;align-items:center;gap:.35em;font-size:min(11cqh,9cqw);line-height:1}
 .top i{font-style:normal}
-.serve{top:16.5cqh;font-size:min(7.5cqh,6.5cqw);line-height:1}
-.pts{top:49cqh;transform:translateY(-50%);font-size:min(62cqh,88cqw);line-height:.8;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.serve{top:14.5cqh;font-size:min(9cqh,8cqw);line-height:1;width:max-content;margin:0 auto;padding:.15em 1em .3em}
+.pts,.low{pointer-events:none}
+.serve:empty{display:none}
+.serve b{display:inline-grid;place-items:center;width:1.35em;height:1.35em;margin-left:.15em;border-radius:50%;background:currentColor}
+#t0 .serve b{background:var(--net);color:var(--ball)}
+#t1 .serve b{background:var(--line);color:var(--court)}
+.pts{top:51.5cqh;transform:translateY(-50%);font-size:min(60cqh,88cqw);line-height:.8;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .low{bottom:3.5cqh;display:flex;justify-content:center;align-items:baseline;gap:.22em;font-size:min(23cqh,30cqw);line-height:.85}
 .low small{font-size:.36em}
-.serving .serve::before{content:"";display:inline-block;width:.75em;height:.75em;border-radius:50%;background:currentColor;margin-right:.35em;vertical-align:-.04em}
 .flash .pts{animation:hit .5s}
 @keyframes hit{0%{transform:translateY(-50%) scale(1.18)}100%{transform:translateY(-50%) scale(1)}}
 .over .team:not(.won){opacity:.45}
@@ -39,9 +43,9 @@ body[data-mode=setup] :is(#board,#testbox),body[data-mode=board] :is(#setup,#tes
 #cam video{width:64px;height:64px;object-fit:cover;border-radius:50%;transform:scaleX(-1);display:block;margin-bottom:5px;box-shadow:0 0 0 3px #51606E}
 #cam.seen video{box-shadow:0 0 0 4px var(--line)}
 #cam.bad video{display:none}
-#sets{list-style:none;padding:0;display:flex;flex-direction:column;gap:2px;font-size:26px;line-height:1}
+#sets{list-style:none;padding:0;display:flex;flex-direction:column;gap:3px;font-size:32px;line-height:1}
 #sets li{display:flex;gap:4px}
-#sets b{width:32px;text-align:center;border-radius:4px;padding:3px 0}
+#sets b{width:36px;text-align:center;border-radius:4px;padding:3px 0}
 #sets b:first-child{background:var(--ball);color:var(--net)}
 #sets b:last-child{background:var(--court)}
 .tools{display:flex;flex-direction:column;gap:4px}
@@ -66,7 +70,7 @@ body[data-mode=setup] :is(#board,#testbox),body[data-mode=board] :is(#setup,#tes
 @media (orientation:landscape) and (max-height:420px){
   #cam{width:52px}#cam video{width:52px;height:52px;margin:0}#cam:not(.bad) span{display:none}
   .tools button{width:44px;height:44px}
-  #sets{font-size:20px}#sets b{width:28px;padding:1px 0}
+  #sets{font-size:25px}#sets b{width:34px;padding:0 0 1px}
 }
 
 #setup{max-width:560px;margin:0 auto;padding:28px 20px 48px}
@@ -76,6 +80,7 @@ body[data-mode=setup] :is(#board,#testbox),body[data-mode=board] :is(#setup,#tes
 .signs span{font-size:32px}
 .signs li:nth-child(1){background:var(--ball);color:var(--net)}
 .signs li:nth-child(2){background:var(--court)}
+.signs li:nth-child(3){grid-column:1/-1;justify-content:center}
 .btn{display:block;width:100%;min-height:56px;border:2px solid #51606E;background:none;border-radius:10px;font-size:22px;cursor:pointer;margin-bottom:10px;padding:8px 16px}
 .main{background:var(--ball);border-color:var(--ball);color:var(--net)}
 #again{width:auto;background:var(--line);border-color:var(--line);color:var(--net);margin:0}
@@ -87,6 +92,9 @@ body[data-mode=setup] :is(#board,#testbox),body[data-mode=board] :is(#setup,#tes
 #histbox{margin-top:28px}#histbox h2{font-size:24px;margin-bottom:6px}
 #hist{list-style:none;padding:0}#hist li{padding:9px 0;border-top:1px solid #2B3640}
 
+#ask{margin:auto;padding:26px 24px 16px;border:0;border-radius:14px;background:#1A232C;color:var(--line);width:min(92vw,380px)}
+#ask::backdrop{background:rgba(10,15,20,.7)}
+#ask h2{font-size:32px;line-height:1}#ask p{color:#B4C0CB;margin:8px 0 18px}
 #testbox{position:fixed;inset:0;overflow:hidden}
 #testbox video{width:100%;height:100%;object-fit:contain;transform:scaleX(-1);background:#000}
 #tinfo{position:absolute;left:0;right:0;bottom:0;padding:14px 18px;background:rgba(10,15,20,.86);display:grid;grid-template-columns:auto 1fr auto;gap:2px 16px;align-items:center}
@@ -102,8 +110,8 @@ body[data-mode=setup] :is(#board,#testbox),body[data-mode=board] :is(#setup,#tes
 <main id="setup">
   <h1>Marcador de pádel</h1>
   <ul class="signs">
-    <li><span>☝🏻</span>Punto nuestro</li><li><span>✋🏻</span>Punto de ellos</li>
-    <li><span>✌🏻</span>¿Cómo vamos?</li><li><span>👎🏻</span>Borrar último</li>
+    <li><span>☝🏻</span>Punto nosotros</li><li><span>✌🏻</span>Punto ellos</li>
+    <li><span>✋🏻</span>Borrar último</li>
   </ul>
   <button class="btn main" id="resume" hidden></button>
   <button class="btn main" id="start">Empezar partido</button>
@@ -111,14 +119,13 @@ body[data-mode=setup] :is(#board,#testbox),body[data-mode=board] :is(#setup,#tes
   <form id="form">
     <label class="row">Pareja 1 <input type="text" id="n0" maxlength="14" autocomplete="off"></label>
     <label class="row">Pareja 2 <input type="text" id="n1" maxlength="14" autocomplete="off"></label>
-    <label class="row">Saca primero <select id="first"><option value="0">Nosotros</option><option value="1">Ellos</option></select></label>
+    <label class="row">Saca primero <select id="first"><option value="0"></option><option value="1"></option><option value="2"></option><option value="3"></option></select></label>
     <label class="row">En 40 iguales <select id="deuce"><option value="uno">1 ventaja y punto de oro</option><option value="oro">Punto de oro directo</option><option value="star">2 ventajas (Star Point)</option><option value="clasico">Ventajas sin límite</option></select></label>
     <label class="row">Tercer set <select id="third"><option value="full">Set completo</option><option value="super">Super tie-break a 10</option></select></label>
     <label class="row">Distancia de la seña <select id="dist"><option value="0.06">Hasta 1 metro</option><option value="0.03">Hasta 2 metros</option><option value="0.015">Lo más lejos posible</option></select></label>
     <label class="row">Pitido al sumar <input type="checkbox" id="beep"></label>
-    <label class="row">Escuchar «¿cómo vamos?» (experimental) <input type="checkbox" id="listen"></label>
   </form>
-  <p>La imagen de la cámara se procesa en el teléfono: no se graba ni se envía. «Escuchar» sí usa el reconocimiento de voz del navegador.</p>
+  <p>La imagen de la cámara se procesa en el teléfono: no se graba ni se envía.</p>
   <section id="histbox" hidden><h2>Partidos</h2><ul id="hist"></ul></section>
 </main>
 
@@ -130,17 +137,18 @@ body[data-mode=setup] :is(#board,#testbox),body[data-mode=board] :is(#setup,#tes
     <ul id="sets"></ul>
     <div class="tools">
       <button id="undo" aria-label="Borrar último punto"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
-      <button id="say" aria-label="Decir el marcador"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+      <button id="reset" aria-label="Empezar de cero"><svg viewBox="0 0 24 24"><path d="M20 5v6h-6M19.5 11A8 8 0 1 0 20 15"/></svg></button>
       <button id="menu" aria-label="Menú"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     </div>
   </div>
-  <button class="team" id="t1"><span class="top"><i>✋🏻</i><span id="name1"></span></span><span class="serve" id="serve1"></span><span class="pts" id="pts1"></span><span class="low"><span id="games1"></span><small id="gl1"></small></span></button>
+  <button class="team" id="t1"><span class="top"><i>✌🏻</i><span id="name1"></span></span><span class="serve" id="serve1"></span><span class="pts" id="pts1"></span><span class="low"><span id="games1"></span><small id="gl1"></small></span></button>
   <button class="btn" id="again">Nuevo partido</button>
 </div>
 
 <div id="testbox">
   <div id="tinfo"><div id="tsign"></div><div><div id="tmsg">Cargando la cámara</div><small id="tsize"></small><small id="tlast"></small></div><button class="btn" id="tback">Volver</button></div>
 </div>
+<dialog id="ask"><h2>¿Empezar de cero?</h2><p>Se borra el marcador de este partido.</p><button class="btn main" id="yes">Empezar de cero</button><button class="btn" id="no">Seguir jugando</button></dialog>
 <div id="toast" role="status"></div>
 <script type="module" src="app.js"></script>
 </body>
