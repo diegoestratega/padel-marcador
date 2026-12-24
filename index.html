@@ -7,6 +7,11 @@
 <title>Marcador de pádel</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pádel">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <style>
 @font-face{font-family:Barlow;src:url(lib/font.woff2) format("woff2");font-weight:700;font-display:swap}
 :root{--ball:#D8F13C;--court:#1546C0;--net:#0A0F14;--line:#fff}
@@ -15,7 +20,7 @@
 html,body{height:100%;background:var(--net);color:var(--line);font:700 18px/1.3 Barlow,"Arial Narrow",sans-serif}
 button,select,input{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--line);outline-offset:2px}
-body[data-mode=setup] :is(#board,#testbox),body[data-mode=board] :is(#setup,#testbox),body[data-mode=test] :is(#setup,#board){display:none}
+body[data-mode=setup] :is(#board,#testbox),body:is([data-mode=board],[data-mode=view]) :is(#setup,#testbox),body[data-mode=test] :is(#setup,#board){display:none}
 
 #board{position:fixed;inset:0;display:grid;grid-template-columns:1fr 92px 1fr;user-select:none;touch-action:manipulation}
 .team{position:relative;overflow:hidden;border:0;container-type:size;cursor:pointer;display:block;padding:0;text-align:center;--p:0}
@@ -95,6 +100,26 @@ body[data-mode=setup] :is(#board,#testbox),body[data-mode=board] :is(#setup,#tes
 #ask{margin:auto;padding:26px 24px 16px;border:0;border-radius:14px;background:#1A232C;color:var(--line);width:min(92vw,380px)}
 #ask::backdrop{background:rgba(10,15,20,.7)}
 #ask h2{font-size:32px;line-height:1;margin-bottom:18px}
+#sharebox{margin:auto;padding:22px 24px 14px;border:0;border-radius:14px;background:#1A232C;color:var(--line);width:min(92vw,380px);max-height:96vh;overflow:auto;text-align:center}
+#sharebox::backdrop{background:rgba(10,15,20,.7)}
+#sharebox h2{font-size:30px;line-height:1}
+#sharebox p{color:#B4C0CB;margin:8px 0 12px;font-size:17px}
+#qr{width:210px;height:210px;margin:0 auto;border-radius:8px;overflow:hidden;background:#fff}
+#qr svg{display:block;width:100%;height:100%}
+#mycode{font-size:44px;line-height:1;letter-spacing:.12em;margin:12px 0 14px .12em}
+#verform{display:flex;gap:8px;margin-top:22px;padding-top:16px;border-top:1px solid #2B3640;align-items:center}
+#verform label{flex:1;line-height:1.1}
+#verform input{width:122px;min-height:48px;background:#1A232C;border:1px solid #51606E;border-radius:8px;padding:6px 10px;text-transform:uppercase;letter-spacing:.08em}
+#verform .btn{width:auto;margin:0;min-height:48px;padding:4px 16px}
+#vstat{display:none;text-align:center;font-size:17px;line-height:1.1;max-width:110px}
+#vstat::before{content:"";display:block;width:14px;height:14px;border-radius:50%;margin:0 auto 6px;background:#FFB020}
+#vstat[data-st=live]::before{background:#37D67A}
+#vstat[data-st=off]::before{background:#FF5A4F}
+[data-mode=view] #vstat{display:block}
+[data-mode=view] :is(#cam,#undo,#end,.top i,#again){display:none!important}
+[data-mode=view] .team{cursor:default}
+@media (orientation:landscape){#banner:not(:empty)~#vstat{margin-top:min(10vh,42px)}}
+
 #testbox{position:fixed;inset:0;overflow:hidden}
 #testbox video{width:100%;height:100%;object-fit:contain;transform:scaleX(-1);background:#000}
 #tinfo{position:absolute;left:0;right:0;bottom:0;padding:14px 18px;background:rgba(10,15,20,.86);display:grid;grid-template-columns:auto 1fr auto;gap:2px 16px;align-items:center}
@@ -116,6 +141,7 @@ body[data-mode=setup] :is(#board,#testbox),body[data-mode=board] :is(#setup,#tes
   <button class="btn main" id="resume" hidden></button>
   <button class="btn main" id="start">Empezar partido</button>
   <button class="btn" id="test">Probar las señas</button>
+  <button class="btn" id="share">Mostrar en otro teléfono</button>
   <form id="form">
     <label class="row">Pareja 1 <input type="text" id="n0" maxlength="14" autocomplete="off"></label>
     <label class="row">Pareja 2 <input type="text" id="n1" maxlength="14" autocomplete="off"></label>
@@ -125,7 +151,8 @@ body[data-mode=setup] :is(#board,#testbox),body[data-mode=board] :is(#setup,#tes
     <label class="row">Distancia de la seña <select id="dist"><option value="0.06">Hasta 1 metro</option><option value="0.03">Hasta 2 metros</option><option value="0.015">Lo más lejos posible</option></select></label>
     <label class="row">Pitido al sumar <input type="checkbox" id="beep"></label>
   </form>
-  <p>La imagen de la cámara se procesa en el teléfono: no se graba ni se envía.</p>
+  <form id="verform"><label for="vercode">Ver el marcador de otro teléfono</label><input id="vercode" maxlength="8" placeholder="Código" autocomplete="off" autocapitalize="characters"><button class="btn">Ver</button></form>
+  <p>La imagen de la cámara se procesa en el teléfono: no se graba ni se envía. Si lo mostrás en otro teléfono, solo viajan los puntos y los nombres.</p>
   <section id="histbox" hidden><h2>Partidos</h2><ul id="hist"></ul></section>
 </main>
 
@@ -134,6 +161,7 @@ body[data-mode=setup] :is(#board,#testbox),body[data-mode=board] :is(#setup,#tes
   <div id="net">
     <div id="banner"></div>
     <div id="cam"><video id="video" playsinline muted></video><span id="camtxt"></span></div>
+    <div id="vstat" role="status"></div>
     <ul id="sets"></ul>
     <div class="tools">
       <button id="undo" aria-label="Borrar último punto"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
@@ -149,6 +177,7 @@ body[data-mode=setup] :is(#board,#testbox),body[data-mode=board] :is(#setup,#tes
   <div id="tinfo"><div id="tsign"></div><div><div id="tmsg">Cargando la cámara</div><small id="tsize"></small><small id="tlast"></small></div><button class="btn" id="tback">Volver</button></div>
 </div>
 <dialog id="ask"><h2>¿Cortar el partido?</h2><button class="btn main" id="finish">Terminar y guardar</button><button class="btn" id="yes">Empezar de cero sin guardar</button><button class="btn" id="no">Seguir jugando</button></dialog>
+<dialog id="sharebox"><h2>Mostrar en otro teléfono</h2><p>Escaneá esto con la cámara del otro teléfono, o escribí el código en la app.</p><div id="qr"></div><div id="mycode"></div><button class="btn main" id="sclose">Listo</button><button class="btn" id="send">Enviar el enlace</button><button class="btn" id="unshare">Dejar de compartir</button></dialog>
 <div id="toast" role="status"></div>
 <script type="module" src="app.js"></script>
 </body>

@@ -1,5 +1,7 @@
 import { compute } from './engine.js';
 import { Finder, Holder } from './signs.js';
+import { Sender, Viewer } from './link.js';
+import { codeFor, cleanCode } from './code.js';
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -8,13 +10,14 @@ const store = {
 };
 const cfg = { n0: 'Nosotros', n1: 'Ellos', first: 0, deuce: 'uno', third: 'full', dist: '0.03', beep: true, ...store.get('cfg', {}) };
 let log = store.get('log', []), state = compute(log, cfg), mode = 'setup';
-const names = () => [cfg.n0 || 'Nosotros', cfg.n1 || 'Ellos'];
+let remote = null; // marcador que llega de otro teléfono: { log, cfg, names }
+const names = () => remote ? remote.names : [cfg.n0 || 'Nosotros', cfg.n1 || 'Ellos'];
 
 /* ---------- marcador ---------- */
 const setScores = s => [...s.sets.map(x => x.g), ...(s.partial ? [s.partial] : [])];
 const result = (w, nm) => w === null ? 'Empate' : 'Ganó ' + nm[w];
 function render() {
-  state = compute(log, cfg);
+  state = remote ? compute(remote.log, remote.cfg) : compute(log, cfg);
   const s = state, nm = names();
   [0, 1].forEach(t => {
     $('name' + t).textContent = nm[t];
@@ -27,7 +30,7 @@ function render() {
   $('sets').innerHTML = setScores(s).map(g => `<li><b>${g[0]}</b><b>${g[1]}</b></li>`).join('');
   $('banner').textContent = s.over ? result(s.lead, nm) : s.golden ? 'Punto de oro' : s.change ? 'Cambio de lado' : s.tb ? 'Tie-break' : '';
   $('board').classList.toggle('over', s.over);
-  store.set('log', log);
+  if (!remote) { store.set('log', log); share(); }
 }
 
 let toastT;
@@ -140,26 +143,68 @@ function onHand(h, k) {
   } else if (k.fire && !$('ask').open && !state.ended) ACT[k.fire]();
 }
 
+/* ---------- segundo teléfono ---------- */
+let viewer = null;
+const sender = new Sender(ok => { if (mode === 'board') toast(ok ? 'El otro teléfono está al día' : 'Sin internet: el otro teléfono quedó atrasado', 4000); });
+function myKey() {
+  let k = store.get('key', '');
+  if (!/^[0-9a-f]{32}$/.test(k)) { k = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); store.set('key', k); }
+  return k;
+}
+function share() {
+  if (cfg.share && mode === 'board') sender.send({ key: myKey(), log: log.join(''), names: names(), first: cfg.first, deuce: cfg.deuce, third: cfg.third });
+}
+setInterval(share, 20000);
+async function openShare() {
+  cfg.share = true; store.set('cfg', cfg);
+  const code = await codeFor(myKey()), url = location.origin + '/?ver=' + code;
+  $('mycode').textContent = code;
+  $('send').onclick = () => navigator.share ? navigator.share({ title: 'Marcador de pádel', url }).catch(() => {}) : navigator.clipboard.writeText(url).then(() => { $('send').textContent = 'Enlace copiado'; });
+  $('sharebox').showModal();
+  try {
+    const { default: qrcode } = await import('./lib/qr.mjs');
+    const q = qrcode(0, 'M'); q.addData(url); q.make();
+    $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 16, scalable: true });
+  } catch (e) { console.error(e); }
+}
+const VSTAT = { live: 'En vivo', wait: 'Esperando al otro teléfono', late: 'El otro teléfono no responde', off: 'Sin internet' };
+function onRemote(d) {
+  const old = remote ? remote.log.length : -1;
+  remote = { log: [...d.log].map(Number), cfg: d, names: d.names };
+  render();
+  if (old >= 0 && remote.log.length === old + 1 && remote.log[old] < 2) flash(remote.log[old]);
+}
+function startView(code) {
+  code = cleanCode(code);
+  if (code.length !== 6) return toast('El código tiene 6 letras o números');
+  store.set('ver', code);
+  remote = { log: [], cfg, names: names() };
+  show('view');
+  viewer = new Viewer(code, onRemote, st => { $('vstat').textContent = VSTAT[st]; $('vstat').dataset.st = st; });
+}
+
 /* ---------- pantalla siempre encendida ---------- */
-let lock = null;
+let lock = null, warned = false;
 async function keepAwake() {
   if (mode === 'setup' || document.hidden || (lock && !lock.released)) return;
-  try { lock = await navigator.wakeLock.request('screen'); } catch { toast('Subí el tiempo de apagado de pantalla en Ajustes del teléfono', 7000); }
+  try { lock = await navigator.wakeLock.request('screen'); } catch { if (!warned) toast('Subí el tiempo de apagado de pantalla en Ajustes del teléfono', 7000); warned = true; }
 }
+setInterval(keepAwake, 15000); // si el teléfono suelta el bloqueo, se vuelve a pedir
 function full() { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && mode !== 'setup') { keepAwake(); openCamera(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden || mode === 'setup') return; keepAwake(); if (mode !== 'view') openCamera(); });
 
 /* ---------- pantallas ---------- */
 function show(m) {
   mode = m; document.body.dataset.mode = m; holder.reset();
-  if (m === 'setup') { $('ask').close(); stream?.getTracks().forEach(t => t.stop()); stream = null; lock?.release?.(); lock = null; fillSetup(); return; }
+  if (m === 'setup') { $('ask').close(); sender.stop(); viewer?.stop(); viewer = null; remote = null; stream?.getTracks().forEach(t => t.stop()); stream = null; lock?.release?.(); lock = null; fillSetup(); return; }
+  if (m === 'view') { $('vstat').textContent = 'Conectando'; $('vstat').dataset.st = 'wait'; full(); keepAwake(); render(); return; }
   $(m === 'test' ? 'testbox' : 'cam').prepend(video);
   ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume();
   full(); keepAwake(); startCamera(); if (m === 'board') render();
 }
 function fillSetup() {
   for (const k of ['n0', 'n1', 'first', 'deuce', 'third', 'dist']) $(k).value = cfg[k];
-  $('beep').checked = cfg.beep;
+  $('beep').checked = cfg.beep; $('vercode').value = store.get('ver', '');
   [0, 1, 2, 3].forEach(i => $('first').options[i].text = `Jugador ${i + 1} (${names()[i % 2]})`);
   state = compute(log, cfg);
   const open = log.length && !state.over;
@@ -185,16 +230,21 @@ $('start').onclick = () => { log = []; show('board'); };
 $('resume').onclick = () => show('board');
 $('test').onclick = () => show('test');
 $('tback').onclick = $('menu').onclick = () => show('setup');
+$('share').onclick = openShare; $('sclose').onclick = () => $('sharebox').close();
+$('unshare').onclick = () => { cfg.share = false; store.set('cfg', cfg); $('sharebox').close(); toast('Ya no se comparte'); };
+$('verform').onsubmit = e => { e.preventDefault(); startView($('vercode').value); };
 $('undo').onclick = undo;
 $('end').onclick = () => state.over ? toast('El partido ya terminó') : $('ask').showModal();
 $('no').onclick = () => $('ask').close();
 $('finish').onclick = () => { $('ask').close(); finish(); };
 $('again').onclick = $('yes').onclick = () => { $('ask').close(); log = []; holder.reset(); render(); };
-[0, 1].forEach(t => $('t' + t).onclick = e => { full(); e.target.closest('.serve') && state.server === t ? swapServer() : point(t); });
+[0, 1].forEach(t => $('t' + t).onclick = e => { full(); keepAwake(); if (mode === 'view') return; e.target.closest('.serve') && state.server === t ? swapServer() : point(t); });
 addEventListener('keydown', e => {
   if (mode !== 'board' || e.repeat || $('ask').open) return;
   const f = { ArrowLeft: 'one', PageUp: 'one', 1: 'one', ArrowRight: 'two', PageDown: 'two', 2: 'two', ArrowDown: 'five', Backspace: 'five', 5: 'five' }[e.key];
   if (f) { e.preventDefault(); ACT[f](); }
 });
 show('setup');
+const ver = new URLSearchParams(location.search).get('ver');
+if (ver) { history.replaceState(null, '', './'); startView(ver); if (document.fullscreenEnabled) toast('Tocá la pantalla para verla completa', 5000); }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});

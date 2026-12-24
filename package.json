@@ -1,1 +1,1 @@
-{"name":"padel-marcador","private":true,"type":"module","version":"1.0.0","scripts":{"build":"sh build.sh","test":"node test/rules.test.mjs"},"dependencies":{"@mediapipe/tasks-vision":"0.10.18","@fontsource/barlow-condensed":"5.1.0"}}
+{"name":"padel-marcador","private":true,"type":"module","version":"1.0.0","scripts":{"build":"sh build.sh","test":"node test/rules.test.mjs"},"dependencies":{"@fontsource/barlow-condensed":"5.1.0","@mediapipe/tasks-vision":"0.10.18","@vercel/functions":"^4.0.8","qrcode-generator":"^2.0.4"}}
