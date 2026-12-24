@@ -1,5 +1,5 @@
 import {compute as C} from '../engine.js'; import {Holder} from '../signs.js'; import A from 'assert';
-const c={first:0,deuce:'uno',third:'full'}; const G=(t,n=1)=>Array(4*n).fill(t);
+const c={first:0,deuce:'uno',third:'full',sides:'regla'}; const G=(t,n=1)=>Array(4*n).fill(t);
 const D=[0,0,0,1,1,1];
 let s=C(D,c);A.deepEqual(s.label,['40','40']);A(!s.golden);
 s=C([...D,0],c);A.deepEqual(s.label,['AD','40']);
@@ -41,6 +41,11 @@ A.deepEqual(C([...G(0,2),4,1,1,1,1],c).games,[2,0]);A.equal(C([...G(0,12),4],c).
 {const a=C(G(0,6),c);A(a.setEnd);A.equal(a.setWinner,0);A(!a.change);A(!C([...G(0,6),5],c).setEnd);A(!C([...G(0,6),1],c).setEnd);A.deepEqual(C([...G(0,6),1],c).label,['0','15']);
 A.deepEqual(C([...G(0,6),5,1],c).label,['0','15']);A(C([...G(0,6),2],c).setEnd);A(!C(G(0,5),c).setEnd);A(!C(G(0,12),c).setEnd);A(!C([...G(0,6),4],c).setEnd);
 const b=C([...G(1),...G(0,6)],c);A(b.setEnd&&b.change);const d=C([...t,...Array(7).fill(1)],c);A(d.setEnd&&d.change);A.equal(d.setWinner,1);}
+// cambio de lado solo al terminar el set, o en los dos momentos
+{const q={...c,sides:'set'},a2={...c,sides:'ambos'},ch=(l,x)=>C(l,x).change;
+for(const n of [1,2,3,4,5])A(!ch(G(0,n),q));A(ch(G(0,6),q));A(ch([...G(1),...G(0,6)],q));A(!ch([...G(0,6),1],q));A(!ch([...t,0,1,0,1,0,1],q));A(ch([...t,...Array(7).fill(1)],q));
+A(!ch(G(0,12),q));A(ch(G(0,6),{first:0,deuce:'uno',third:'full'}));A(!ch(G(0,1),{first:0,deuce:'uno',third:'full'}));
+A(ch(G(0,1),a2));A(!ch(G(0,2),a2));A(ch(G(0,6),a2));A(ch([...t,0,1,0,1,0,1],a2));A(ch([...t,0,1,0,1,0,1],c));}
 // random invariants
 for(let k=0;k<20000;k++){const l=[];const cf={first:k%2,deuce:['uno','oro','star','clasico'][k%4],third:k%3?'full':'super'};let st;do{l.push(+(Math.random()<.5));st=C(l.slice(),cf)}while(st.winner===null&&l.length<600&&k<300);if(k<300){A(st.winner!==null);A.equal(st.won[st.winner],2);for(const x of st.sets){const h=Math.max(...x.g),m=Math.min(...x.g);A((h===6&&m<=4)||(h===7&&m>=5)||(h>=10&&h-m>=2),JSON.stringify(x))}}else break}
 // holder

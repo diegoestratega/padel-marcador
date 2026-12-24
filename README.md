@@ -27,6 +27,7 @@ Al terminar un set aparece un aviso con el ganador, el cambio de lado y quién s
 - En 40 iguales: 1 ventaja; si vuelve a iguales, punto de oro.
 - Tie-break en 6-6, a 7 con diferencia de 2.
 - Mejor de 3 sets, tercer set completo.
+- Cambio de lado al terminar cada set (se puede elegir el reglamento).
 
 ## Archivos
 

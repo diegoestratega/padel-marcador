@@ -8,7 +8,7 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('padel.' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('padel.' + k, JSON.stringify(v)); } catch {} }
 };
-const cfg = { players: ['', '', '', ''], first: 0, deuce: 'uno', third: 'full', dist: '0.03', beep: true, ...store.get('cfg', {}) };
+const cfg = { players: ['', '', '', ''], first: 0, deuce: 'uno', third: 'full', sides: 'set', dist: '0.03', beep: true, ...store.get('cfg', {}) };
 let log = store.get('log', []), state = compute(log, cfg), mode = 'setup';
 let remote = null; // marcador que llega de otro teléfono: { log, cfg, names }
 const players = () => remote ? remote.players : cfg.players; // jugadores 1 a 4; 1 y 3 juegan juntos, 2 y 4 también
@@ -188,7 +188,7 @@ function myKey() {
   return k;
 }
 function share() {
-  if (cfg.share && mode === 'board') sender.send({ key: myKey(), log: log.join(''), names: names(), players: cfg.players, first: cfg.first, deuce: cfg.deuce, third: cfg.third });
+  if (cfg.share && mode === 'board') sender.send({ key: myKey(), log: log.join(''), names: names(), players: cfg.players, first: cfg.first, deuce: cfg.deuce, third: cfg.third, sides: cfg.sides });
 }
 setInterval(share, 20000);
 async function openShare() {
@@ -239,7 +239,7 @@ function show(m) {
   full(); keepAwake(); startCamera(); if (m === 'board') render();
 }
 function fillSetup() {
-  for (const k of ['first', 'deuce', 'third', 'dist']) $(k).value = cfg[k];
+  for (const k of ['first', 'deuce', 'third', 'sides', 'dist']) $(k).value = cfg[k];
   [0, 1, 2, 3].forEach(i => { $('p' + i).value = cfg.players[i]; });
   $('beep').checked = cfg.beep; $('vercode').value = store.get('ver', '');
   [0, 1, 2, 3].forEach(i => $('first').options[i].text = `${i + 1} · ${cfg.players[i] || ['Nosotros', 'Ellos'][i % 2]}`);
@@ -264,7 +264,7 @@ function fillSetup() {
 }
 $('form').addEventListener('change', () => {
   cfg.players = [0, 1, 2, 3].map(i => $('p' + i).value.trim().replace(/\s+/g, ' ').slice(0, 12));
-  for (const k of ['deuce', 'third', 'dist']) cfg[k] = $(k).value;
+  for (const k of ['deuce', 'third', 'sides', 'dist']) cfg[k] = $(k).value;
   cfg.first = +$('first').value; cfg.beep = $('beep').checked;
   store.set('cfg', cfg); fillSetup();
 });

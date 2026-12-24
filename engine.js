@@ -3,6 +3,8 @@
 // 5 = empezó el set nuevo (cierra el aviso de fin de set).
 // Jugadores: 1 y 3 son nosotros, 2 y 4 son ellos. El saque rota 1, 2, 3, 4.
 export const DEUCE = { uno: 1, oro: 0, star: 2, clasico: Infinity };
+// Cambio de lado: 'set' = solo al terminar cada set, 'ambos' = games impares y siempre al terminar el set,
+// 'regla' = reglamento (al terminar el set solo cambia si la suma de games es impar)
 const P = ['0', '15', '30', '40'];
 
 export function compute(log, cfg) {
@@ -41,7 +43,7 @@ function add(s, w, cfg) {
   const a = s.pts[w], b = s.pts[l];
   if (s.tb) {
     if (a >= (s.sup ? 10 : 7) && a - b >= 2) return winGame(s, w, cfg);
-    if ((a + b) % 6 === 0) s.change = true;
+    if ((a + b) % 6 === 0) s.change = (cfg.sides || 'set') !== 'set';
   } else if (golden || (a >= 4 && a - b >= 2)) winGame(s, w, cfg);
 }
 
@@ -51,11 +53,12 @@ function winGame(s, w, cfg) {
   s.total++;
   s.pts = [0, 0];
   const g = s.games, sum = g[0] + g[1];
-  s.change = sum % 2 === 1;
+  s.change = (cfg.sides || 'set') !== 'set' && sum % 2 === 1;
   if (wasTb || (g[w] >= 6 && g[w] - g[1 - w] >= 2)) {
     s.sets.push({ g: sup ? tb : [...g], tb: sup ? null : tb });
     s.won[w]++;
     s.setEnd = true;
+    if (cfg.sides !== 'regla') s.change = true;
     s.setWinner = w;
     s.games = [0, 0];
     s.tb = s.sup = false;
