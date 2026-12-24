@@ -2,7 +2,7 @@
 
 Web app a pantalla completa para llevar el marcador de un partido de pádel con señas frente a la cámara del teléfono.
 
-App: https://padel-marcador-iota.vercel.app
+App: https://padelmarcador.vercel.app
 
 | Seña | Acción |
 | --- | --- |
