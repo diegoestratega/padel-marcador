@@ -95,7 +95,9 @@ body[data-mode=setup] :is(#board,#testbox),body:is([data-mode=board],[data-mode=
 #form{margin-top:22px}
 #setup p{color:#B4C0CB;margin-top:14px;font-size:17px}
 #histbox{margin-top:28px}#histbox h2{font-size:24px;margin-bottom:6px}
-#hist{list-style:none;padding:0}#hist li{padding:9px 0;border-top:1px solid #2B3640}
+#hist{list-style:none;padding:0}#hist li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #2B3640}
+.del{flex:none;min-width:48px;min-height:48px;border:0;border-radius:8px;background:none;color:#B4C0CB;font-size:28px;line-height:1;cursor:pointer}
+.del.sure{background:#FF5A4F;color:var(--net);font-size:18px;padding:0 14px}
 
 #ask{margin:auto;padding:26px 24px 16px;border:0;border-radius:14px;background:#1A232C;color:var(--line);width:min(92vw,380px)}
 #ask::backdrop{background:rgba(10,15,20,.7)}

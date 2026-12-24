@@ -213,9 +213,15 @@ function fillSetup() {
   $('start').className = open ? 'btn' : 'btn main';
   $('hist').innerHTML = '';
   for (const h of store.get('hist', []).slice(0, 10)) {
-    const li = document.createElement('li');
-    li.textContent = `${new Date(h.d).toLocaleDateString('es', { day: 'numeric', month: 'short' })} · ${result(h.w, h.n)} · ${h.s}${h.t ? ' (por tiempo)' : ''}`;
-    $('hist').append(li);
+    const li = document.createElement('li'), txt = document.createElement('span'), x = document.createElement('button');
+    txt.textContent = `${new Date(h.d).toLocaleDateString('es', { day: 'numeric', month: 'short' })} · ${result(h.w, h.n)} · ${h.s}${h.t ? ' (por tiempo)' : ''}`;
+    x.className = 'del'; x.textContent = '×'; x.setAttribute('aria-label', 'Borrar este partido');
+    x.onclick = () => { // el primer toque pregunta, el segundo borra
+      if (x.classList.contains('sure')) { store.set('hist', store.get('hist', []).filter(m => m.d !== h.d)); fillSetup(); return; }
+      x.classList.add('sure'); x.textContent = 'Borrar'; x.setAttribute('aria-label', 'Confirmar: borrar este partido');
+      setTimeout(() => { x.classList.remove('sure'); x.textContent = '×'; x.setAttribute('aria-label', 'Borrar este partido'); }, 4000);
+    };
+    li.append(txt, x); $('hist').append(li);
   }
   $('histbox').hidden = !$('hist').children.length;
 }
