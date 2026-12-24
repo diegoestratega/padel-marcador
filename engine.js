@@ -1,12 +1,13 @@
 // Reglas del marcador. El partido es una lista: 0 = punto de nosotros, 1 = punto de ellos,
-// 2 = nosotros invierte su orden de saque, 3 = ellos invierte su orden de saque, 4 = fin por tiempo.
+// 2 = nosotros invierte su orden de saque, 3 = ellos invierte su orden de saque, 4 = fin por tiempo,
+// 5 = empezó el set nuevo (cierra el aviso de fin de set).
 // Jugadores: 1 y 3 son nosotros, 2 y 4 son ellos. El saque rota 1, 2, 3, 4.
 export const DEUCE = { uno: 1, oro: 0, star: 2, clasico: Infinity };
 const P = ['0', '15', '30', '40'];
 
 export function compute(log, cfg) {
-  const s = { sets: [], won: [0, 0], games: [0, 0], pts: [0, 0], tb: false, sup: false, total: 0, winner: null, change: false, flip: [0, 0], ended: false };
-  for (const w of log) if (w === 4) s.ended = s.winner === null; else if (w > 1) s.flip[w - 2] ^= 1; else add(s, w, cfg);
+  const s = { sets: [], won: [0, 0], games: [0, 0], pts: [0, 0], tb: false, sup: false, total: 0, winner: null, change: false, flip: [0, 0], ended: false, setEnd: false };
+  for (const w of log) if (w === 4) s.ended = s.winner === null; else if (w === 5) s.setEnd = false; else if (w > 1) s.flip[w - 2] ^= 1; else add(s, w, cfg);
   const n = s.pts[0] + s.pts[1];
   const turn = (cfg.first + s.total + (s.tb ? Math.floor((n + 1) / 2) : 0)) % 4;
   s.server = turn % 2;
@@ -14,6 +15,7 @@ export function compute(log, cfg) {
   s.golden = isGolden(s, cfg);
   s.label = labels(s);
   s.over = s.ended || s.winner !== null;
+  if (s.over) s.setEnd = false;
   s.lead = s.winner ?? leader(s);
   s.partial = s.ended && (s.sup ? n > 0 : s.games[0] + s.games[1] > 0) ? (s.sup ? [...s.pts] : [...s.games]) : null;
   return s;
@@ -34,7 +36,7 @@ function isGolden(s, cfg) {
 function add(s, w, cfg) {
   if (s.winner !== null || s.ended) return;
   const l = 1 - w, golden = isGolden(s, cfg);
-  s.change = false;
+  s.change = s.setEnd = false;
   s.pts[w]++;
   const a = s.pts[w], b = s.pts[l];
   if (s.tb) {
@@ -53,6 +55,8 @@ function winGame(s, w, cfg) {
   if (wasTb || (g[w] >= 6 && g[w] - g[1 - w] >= 2)) {
     s.sets.push({ g: sup ? tb : [...g], tb: sup ? null : tb });
     s.won[w]++;
+    s.setEnd = true;
+    s.setWinner = w;
     s.games = [0, 0];
     s.tb = s.sup = false;
     if (s.won[w] === 2) { s.winner = w; s.change = false; }

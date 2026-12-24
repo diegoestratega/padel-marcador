@@ -12,9 +12,11 @@ App: https://padelmarcador.vercel.app
 
 La seña se sostiene alrededor de 1 segundo. También se puede tocar la pantalla.
 
-El saque se muestra por jugador: 1 y 3 son Nosotros, 2 y 4 son Ellos. Al tocar «Saca» se cambia por el compañero.
+Se pueden cargar los nombres de los 4 jugadores: 1 y 3 son Nosotros, 2 y 4 son Ellos. El que saca aparece resaltado; al tocar su nombre se cambia por el compañero. Sin nombres, se muestra el número.
 
 La bandera corta el partido antes del final: lo guarda como está (gana quien va arriba en sets, después en games) o empieza de cero.
+
+Al terminar un set aparece un aviso con el ganador, el cambio de lado y quién saca. Queda en espera hasta tocar «Empezar set» o marcar el primer punto.
 
 ## Segundo teléfono
 

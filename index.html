@@ -28,14 +28,12 @@ body[data-mode=setup] :is(#board,#testbox),body:is([data-mode=board],[data-mode=
 #t1{background:var(--court);color:var(--line)}
 .team::before{content:"";position:absolute;inset:0;background:currentColor;opacity:.28;transform:scaleY(var(--p));transform-origin:bottom}
 .team>*{position:absolute;left:0;right:0}
-.top{top:4cqh;display:flex;justify-content:center;align-items:center;gap:.35em;font-size:min(11cqh,9cqw);line-height:1}
-.top i{font-style:normal}
-.serve{top:14.5cqh;font-size:min(9cqh,8cqw);line-height:1;width:max-content;margin:0 auto;padding:.15em 1em .3em}
+.sign{top:3.5cqh;left:3cqw!important;right:auto!important;font-size:min(13cqh,11cqw);font-style:normal;line-height:1}
+.who{top:3cqh;width:max-content;margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:.8cqh;font-size:min(10.5cqh,calc(70cqw / (var(--len,8) * .47 + 1)));line-height:1}
+.who span{padding:.05em .4em .13em;border-radius:.28em;white-space:nowrap}
+#t0 .on{background:var(--net);color:var(--ball)}
+#t1 .on{background:var(--line);color:var(--court)}
 .pts,.low{pointer-events:none}
-.serve:empty{display:none}
-.serve b{display:inline-grid;place-items:center;width:1.35em;height:1.35em;margin-left:.15em;border-radius:50%;background:currentColor}
-#t0 .serve b{background:var(--net);color:var(--ball)}
-#t1 .serve b{background:var(--line);color:var(--court)}
 .pts{top:51.5cqh;transform:translateY(-50%);font-size:min(60cqh,88cqw);line-height:.8;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .low{bottom:3.5cqh;display:flex;justify-content:center;align-items:baseline;gap:.22em;font-size:min(23cqh,30cqw);line-height:.85}
 .low small{font-size:.36em}
@@ -69,7 +67,7 @@ body[data-mode=setup] :is(#board,#testbox),body:is([data-mode=board],[data-mode=
   #board{grid-template-columns:none;grid-template-rows:1fr auto 1fr}
   #net{flex-flow:row wrap;padding:8px 12px;min-height:104px}
   .tools{flex-direction:row}
-  #banner{position:static;transform:none;flex:0 0 100%;text-align:center;padding:2px 0 0;font-size:30px;line-height:1}
+  #banner{position:static;transform:none;flex:0 0 100%;text-align:center;padding:2px 0 0;font-size:28px;line-height:1;white-space:normal}
   #again{bottom:20px;left:50%}
 }
 @media (orientation:landscape) and (max-height:420px){
@@ -92,6 +90,11 @@ body[data-mode=setup] :is(#board,#testbox),body:is([data-mode=board],[data-mode=
 .row{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 0;border-top:1px solid #2B3640}
 .row :is(input[type=text],select){width:56%;min-height:46px;background:#1A232C;border:1px solid #51606E;border-radius:8px;padding:6px 10px}
 .row input[type=checkbox]{width:26px;height:26px;accent-color:var(--ball)}
+.pair{border:0;padding:0;margin:0 0 18px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pair legend{padding:3px 12px 5px;margin-bottom:8px;border-radius:6px;background:var(--ball);color:var(--net)}
+.pair+.pair legend{background:var(--court);color:var(--line)}
+.pair label{color:#B4C0CB;font-size:16px}
+.pair input{display:block;width:100%;min-height:48px;margin-top:3px;background:#1A232C;border:1px solid #51606E;border-radius:8px;padding:6px 10px;color:var(--line);font-size:20px}
 #form{margin-top:22px}
 #setup p{color:#B4C0CB;margin-top:14px;font-size:17px}
 #histbox{margin-top:28px}#histbox h2{font-size:24px;margin-bottom:6px}
@@ -102,6 +105,22 @@ body[data-mode=setup] :is(#board,#testbox),body:is([data-mode=board],[data-mode=
 #ask{margin:auto;padding:26px 24px 16px;border:0;border-radius:14px;background:#1A232C;color:var(--line);width:min(92vw,380px)}
 #ask::backdrop{background:rgba(10,15,20,.7)}
 #ask h2{font-size:32px;line-height:1;margin-bottom:18px}
+#setend{position:fixed;inset:0;z-index:3;display:grid;grid-template-columns:1fr 1fr;align-items:center;text-align:center;padding:12px 16px;gap:8px 20px;--fg:var(--net);--bg:var(--ball);background:var(--bg);color:var(--fg);--p:0}
+#setend[data-w="1"]{--fg:var(--line);--bg:var(--court)}
+#setend::after{content:"";position:absolute;left:0;bottom:0;height:12px;width:100%;background:var(--fg);transform:scaleX(var(--p));transform-origin:left}
+#sewho{font-size:clamp(30px,8.5vmin,64px);line-height:1.05;text-wrap:balance}
+#sescore{font-size:min(44vh,22vw);line-height:.95;font-variant-numeric:tabular-nums}
+#sesets{font-size:19px;line-height:1.15}
+#sechange{font-size:clamp(24px,7vmin,48px);line-height:1.05}
+#sechange.go{font-size:clamp(40px,13vmin,96px);margin-bottom:4px}
+#senote{font-size:18px;min-height:0}
+#seserve{border:0;background:none;font-size:clamp(24px,6.5vmin,42px);line-height:1.1;min-height:48px;cursor:pointer;margin:4px 0}
+#sego{background:var(--fg);border-color:var(--fg);color:var(--bg);margin:0 auto;max-width:360px}
+.sehint{font-size:16px;margin:6px 0 2px}
+.semin{display:flex;justify-content:center;gap:6px}
+.semin button{border:0;background:none;min-height:44px;padding:4px 12px;font-size:17px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+[data-mode=view] :is(#sego,.sehint,.semin){display:none}
+@media (orientation:portrait){#setend{grid-template-columns:1fr;grid-template-rows:auto auto;align-content:space-evenly}#sescore{font-size:min(30vh,48vw)}}
 #sharebox{margin:auto;padding:22px 24px 14px;border:0;border-radius:14px;background:#1A232C;color:var(--line);width:min(92vw,380px);max-height:96vh;overflow:auto;text-align:center}
 #sharebox::backdrop{background:rgba(10,15,20,.7)}
 #sharebox h2{font-size:30px;line-height:1}
@@ -118,7 +137,7 @@ body[data-mode=setup] :is(#board,#testbox),body:is([data-mode=board],[data-mode=
 #vstat[data-st=live]::before{background:#37D67A}
 #vstat[data-st=off]::before{background:#FF5A4F}
 [data-mode=view] #vstat{display:block}
-[data-mode=view] :is(#cam,#undo,#end,.top i,#again){display:none!important}
+[data-mode=view] :is(#cam,#undo,#end,.sign,#again){display:none!important}
 [data-mode=view] .team{cursor:default}
 @media (orientation:landscape){#banner:not(:empty)~#vstat{margin-top:min(10vh,42px)}}
 
@@ -145,8 +164,12 @@ body[data-mode=setup] :is(#board,#testbox),body:is([data-mode=board],[data-mode=
   <button class="btn" id="test">Probar las señas</button>
   <button class="btn" id="share">Mostrar en otro teléfono</button>
   <form id="form">
-    <label class="row">Pareja 1 <input type="text" id="n0" maxlength="14" autocomplete="off"></label>
-    <label class="row">Pareja 2 <input type="text" id="n1" maxlength="14" autocomplete="off"></label>
+    <fieldset class="pair"><legend>Pareja 1 · Nosotros</legend>
+      <label>Jugador 1<input type="text" id="p0" maxlength="12" placeholder="Nombre" autocomplete="off" autocapitalize="words"></label>
+      <label>Jugador 3<input type="text" id="p2" maxlength="12" placeholder="Nombre" autocomplete="off" autocapitalize="words"></label></fieldset>
+    <fieldset class="pair"><legend>Pareja 2 · Ellos</legend>
+      <label>Jugador 2<input type="text" id="p1" maxlength="12" placeholder="Nombre" autocomplete="off" autocapitalize="words"></label>
+      <label>Jugador 4<input type="text" id="p3" maxlength="12" placeholder="Nombre" autocomplete="off" autocapitalize="words"></label></fieldset>
     <label class="row">Saca primero <select id="first"><option value="0"></option><option value="1"></option><option value="2"></option><option value="3"></option></select></label>
     <label class="row">En 40 iguales <select id="deuce"><option value="uno">1 ventaja y punto de oro</option><option value="oro">Punto de oro directo</option><option value="star">2 ventajas (Star Point)</option><option value="clasico">Ventajas sin límite</option></select></label>
     <label class="row">Tercer set <select id="third"><option value="full">Set completo</option><option value="super">Super tie-break a 10</option></select></label>
@@ -159,7 +182,7 @@ body[data-mode=setup] :is(#board,#testbox),body:is([data-mode=board],[data-mode=
 </main>
 
 <div id="board">
-  <button class="team" id="t0"><span class="top"><i>☝🏻</i><span id="name0"></span></span><span class="serve" id="serve0"></span><span class="pts" id="pts0"></span><span class="low"><span id="games0"></span><small id="gl0"></small></span></button>
+  <button class="team" id="t0"><i class="sign">☝🏻</i><span class="who" id="who0"></span><span class="pts" id="pts0"></span><span class="low"><span id="games0"></span><small id="gl0"></small></span></button>
   <div id="net">
     <div id="banner"></div>
     <div id="cam"><video id="video" playsinline muted></video><span id="camtxt"></span></div>
@@ -171,8 +194,15 @@ body[data-mode=setup] :is(#board,#testbox),body:is([data-mode=board],[data-mode=
       <button id="menu" aria-label="Menú"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     </div>
   </div>
-  <button class="team" id="t1"><span class="top"><i>✌🏻</i><span id="name1"></span></span><span class="serve" id="serve1"></span><span class="pts" id="pts1"></span><span class="low"><span id="games1"></span><small id="gl1"></small></span></button>
+  <button class="team" id="t1"><i class="sign">✌🏻</i><span class="who" id="who1"></span><span class="pts" id="pts1"></span><span class="low"><span id="games1"></span><small id="gl1"></small></span></button>
   <button class="btn" id="again">Nuevo partido</button>
+  <section id="setend" role="alert" hidden>
+    <div class="seres"><h2 id="sewho"></h2><div id="sescore"></div><p id="sesets"></p></div>
+    <div class="senext"><div id="sechange"></div><p id="senote"></p><button id="seserve"></button>
+      <button class="btn" id="sego"></button>
+      <p class="sehint">O marcá el primer punto con ☝🏻 o ✌🏻</p>
+      <div class="semin"><button id="seundo">Corregir punto</button><button id="seend">Terminar partido</button></div></div>
+  </section>
 </div>
 
 <div id="testbox">

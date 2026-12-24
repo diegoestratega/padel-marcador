@@ -18,11 +18,12 @@ export async function POST(request) {
   if (text.length > 4000) return json({ error: 'size' }, 413);
   let b;
   try { b = JSON.parse(text); } catch { return json({ error: 'json' }, 400); }
-  const ok = b && /^[0-9a-f]{32}$/.test(b.key) && /^[0-4]{0,2000}$/.test(b.log) && Array.isArray(b.names) && b.names.length === 2
-    && b.names.every(n => typeof n === 'string' && n.length > 0 && n.length <= 14) && oneOf(b.first, [0, 1, 2, 3])
-    && oneOf(b.deuce, ['uno', 'oro', 'star', 'clasico']) && oneOf(b.third, ['full', 'super']);
+  const ok = b && /^[0-9a-f]{32}$/.test(b.key) && /^[0-5]{0,2000}$/.test(b.log) && Array.isArray(b.names) && b.names.length === 2
+    && b.names.every(n => typeof n === 'string' && n.length > 0 && n.length <= 30) && oneOf(b.first, [0, 1, 2, 3])
+    && oneOf(b.deuce, ['uno', 'oro', 'star', 'clasico']) && oneOf(b.third, ['full', 'super'])
+    && (b.players === undefined || (Array.isArray(b.players) && b.players.length === 4 && b.players.every(n => typeof n === 'string' && n.length <= 12)));
   if (!ok) return json({ error: 'data' }, 400);
-  const { log, names, first, deuce, third } = b;
-  await getCache().set('score:' + await codeFor(b.key), { log, names, first, deuce, third, at: Date.now() }, { ttl: TTL });
+  const { log, names, players, first, deuce, third } = b;
+  await getCache().set('score:' + await codeFor(b.key), { log, names, players, first, deuce, third, at: Date.now() }, { ttl: TTL });
   return json({ ok: true });
 }

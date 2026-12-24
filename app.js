@@ -8,28 +8,63 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('padel.' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('padel.' + k, JSON.stringify(v)); } catch {} }
 };
-const cfg = { n0: 'Nosotros', n1: 'Ellos', first: 0, deuce: 'uno', third: 'full', dist: '0.03', beep: true, ...store.get('cfg', {}) };
+const cfg = { players: ['', '', '', ''], first: 0, deuce: 'uno', third: 'full', dist: '0.03', beep: true, ...store.get('cfg', {}) };
 let log = store.get('log', []), state = compute(log, cfg), mode = 'setup';
 let remote = null; // marcador que llega de otro teléfono: { log, cfg, names }
-const names = () => remote ? remote.names : [cfg.n0 || 'Nosotros', cfg.n1 || 'Ellos'];
+const players = () => remote ? remote.players : cfg.players; // jugadores 1 a 4; 1 y 3 juegan juntos, 2 y 4 también
+const names = () => remote ? remote.names : [0, 1].map(t => {
+  const [a, b] = [cfg.players[t], cfg.players[t + 2]];
+  return a && b ? `${a} ${/^h?i(?![ae])/i.test(b) ? 'e' : 'y'} ${b}` : a || b || ['Nosotros', 'Ellos'][t];
+});
 
 /* ---------- marcador ---------- */
 const setScores = s => [...s.sets.map(x => x.g), ...(s.partial ? [s.partial] : [])];
-const result = (w, nm) => w === null ? 'Empate' : 'Ganó ' + nm[w];
+const result = (w, nm) => w === null ? 'Empate' : (/ [ye] /.test(nm[w]) ? 'Ganaron ' : 'Ganó ') + nm[w];
+// Nombres de cada lado, con el que saca resaltado
+function who(t, s, nm) {
+  const pl = players(), on = i => !s.over && s.player === i + 1;
+  const named = pl[t] || pl[t + 2];
+  const rows = named ? [t, t + 2].map(i => [pl[i] || 'Jugador ' + (i + 1), on(i)]) : [[nm[t], false]];
+  if (!named && !s.over && s.server === t) rows.push([s.player, true]);
+  const txt = rows.map(([n, saca]) => (saca ? 'Saca ' : '') + n);
+  $('who' + t).style.setProperty('--len', Math.max(...txt.map(x => x.length)));
+  $('who' + t).replaceChildren(...rows.map(([, saca], k) => {
+    const e = document.createElement('span');
+    e.textContent = txt[k];
+    if (saca) e.className = 'on';
+    if (saca || named) e.dataset.swap = '';
+    return e;
+  }));
+}
+// Aviso de fin de set: queda en pantalla hasta que empieza el siguiente
+function setScreen(s, nm) {
+  $('setend').hidden = !s.setEnd;
+  if (!s.setEnd) return;
+  const x = s.sets.at(-1), w = s.setWinner, n = s.sets.length + 1;
+  $('setend').dataset.w = w;
+  $('sewho').textContent = 'Set para ' + nm[w];
+  $('sescore').textContent = `${x.g[w]}-${x.g[1 - w]}`;
+  $('sesets').textContent = (x.tb ? `Tie-break ${x.tb[w]}-${x.tb[1 - w]} · ` : '') + `Sets: ${nm[0]} ${s.won[0]}, ${nm[1]} ${s.won[1]}`;
+  $('sechange').textContent = s.change ? '⇄ Cambio de lado' : 'Siguen en el mismo lado';
+  $('sechange').classList.toggle('go', s.change);
+  $('senote').textContent = s.change ? '' : s.sup ? 'Cambian a los 6 puntos' : 'Cambian después del primer game';
+  $('seserve').textContent = 'Saca ' + (players()[s.player - 1] || s.player);
+  $('sego').textContent = s.sup ? 'Empezar super tie-break' : 'Empezar set ' + n;
+}
 function render() {
   state = remote ? compute(remote.log, remote.cfg) : compute(log, cfg);
   const s = state, nm = names();
   [0, 1].forEach(t => {
-    $('name' + t).textContent = nm[t];
+    who(t, s, nm);
     $('pts' + t).textContent = s.over ? (s.sets.length ? s.won : s.games)[t] : s.label[t];
     $('games' + t).textContent = s.over || s.sup ? '' : s.games[t];
     $('gl' + t).textContent = s.over ? '' : s.sup ? 'super tie-break' : 'games';
-    $('serve' + t).innerHTML = !s.over && s.server === t ? `Saca <b>${s.player}</b>` : '';
     $('t' + t).classList.toggle('won', s.over && s.lead !== 1 - t);
   });
   $('sets').innerHTML = setScores(s).map(g => `<li><b>${g[0]}</b><b>${g[1]}</b></li>`).join('');
   $('banner').textContent = s.over ? result(s.lead, nm) : s.golden ? 'Punto de oro' : s.change ? 'Cambio de lado' : s.tb ? 'Tie-break' : '';
   $('board').classList.toggle('over', s.over);
+  setScreen(s, nm);
   if (!remote) { store.set('log', log); share(); }
 }
 
@@ -54,7 +89,7 @@ function undo() {
   const i = log.findLastIndex(x => x < 2);
   if (i < 0) return toast('No hay puntos para borrar');
   if (state.winner !== null) store.set('hist', store.get('hist', []).slice(1));
-  log.splice(i, 1); render(); beep(3); toast('Último punto borrado');
+  log = log.filter((x, k) => k < i || (k > i && x !== 5)); render(); beep(3); toast('Último punto borrado');
 }
 // Corta el partido antes del final y lo guarda como está
 function finish() {
@@ -135,12 +170,13 @@ function onHand(h, k) {
   $('cam').classList.toggle('seen', h.near);
   $('t0').style.setProperty('--p', mode === 'board' && k.sign === 'one' ? k.p : 0);
   $('t1').style.setProperty('--p', mode === 'board' && k.sign === 'two' ? k.p : 0);
+  $('setend').style.setProperty('--p', mode === 'board' && (k.sign === 'one' || k.sign === 'two') ? k.p : 0);
   if (mode === 'test') {
     $('tsign').textContent = h.sign ? EMO[h.sign] : '';
     $('tmsg').textContent = h.sign ? 'La veo' : h.size ? (h.near ? 'Veo la mano, no la seña' : 'Muy lejos para este ajuste') : 'No veo ninguna mano';
     $('tsize').textContent = h.size ? 'Tamaño de la mano: ' + (h.size * 100).toFixed(1) : '';
     if (k.fire) { beep({ one: 1, two: 2, five: 3 }[k.fire]); $('tlast').textContent = 'Última seña aceptada: ' + EMO[k.fire]; }
-  } else if (k.fire && !$('ask').open && !state.ended) ACT[k.fire]();
+  } else if (k.fire && !$('ask').open && !state.ended && !(state.setEnd && k.fire === 'five')) ACT[k.fire]();
 }
 
 /* ---------- segundo teléfono ---------- */
@@ -152,7 +188,7 @@ function myKey() {
   return k;
 }
 function share() {
-  if (cfg.share && mode === 'board') sender.send({ key: myKey(), log: log.join(''), names: names(), first: cfg.first, deuce: cfg.deuce, third: cfg.third });
+  if (cfg.share && mode === 'board') sender.send({ key: myKey(), log: log.join(''), names: names(), players: cfg.players, first: cfg.first, deuce: cfg.deuce, third: cfg.third });
 }
 setInterval(share, 20000);
 async function openShare() {
@@ -170,7 +206,7 @@ async function openShare() {
 const VSTAT = { live: 'En vivo', wait: 'Esperando al otro teléfono', late: 'El otro teléfono no responde', off: 'Sin internet' };
 function onRemote(d) {
   const old = remote ? remote.log.length : -1;
-  remote = { log: [...d.log].map(Number), cfg: d, names: d.names };
+  remote = { log: [...d.log].map(Number), cfg: d, names: d.names, players: d.players || ['', '', '', ''] };
   render();
   if (old >= 0 && remote.log.length === old + 1 && remote.log[old] < 2) flash(remote.log[old]);
 }
@@ -178,7 +214,7 @@ function startView(code) {
   code = cleanCode(code);
   if (code.length !== 6) return toast('El código tiene 6 letras o números');
   store.set('ver', code);
-  remote = { log: [], cfg, names: names() };
+  remote = { log: [], cfg, names: ['Nosotros', 'Ellos'], players: ['', '', '', ''] };
   show('view');
   viewer = new Viewer(code, onRemote, st => { $('vstat').textContent = VSTAT[st]; $('vstat').dataset.st = st; });
 }
@@ -203,9 +239,10 @@ function show(m) {
   full(); keepAwake(); startCamera(); if (m === 'board') render();
 }
 function fillSetup() {
-  for (const k of ['n0', 'n1', 'first', 'deuce', 'third', 'dist']) $(k).value = cfg[k];
+  for (const k of ['first', 'deuce', 'third', 'dist']) $(k).value = cfg[k];
+  [0, 1, 2, 3].forEach(i => { $('p' + i).value = cfg.players[i]; });
   $('beep').checked = cfg.beep; $('vercode').value = store.get('ver', '');
-  [0, 1, 2, 3].forEach(i => $('first').options[i].text = `Jugador ${i + 1} (${names()[i % 2]})`);
+  [0, 1, 2, 3].forEach(i => $('first').options[i].text = `${i + 1} · ${cfg.players[i] || ['Nosotros', 'Ellos'][i % 2]}`);
   state = compute(log, cfg);
   const open = log.length && !state.over;
   $('resume').hidden = !open;
@@ -226,7 +263,7 @@ function fillSetup() {
   $('histbox').hidden = !$('hist').children.length;
 }
 $('form').addEventListener('change', () => {
-  for (const k of ['n0', 'n1']) cfg[k] = $(k).value.trim().slice(0, 14);
+  cfg.players = [0, 1, 2, 3].map(i => $('p' + i).value.trim().replace(/\s+/g, ' ').slice(0, 12));
   for (const k of ['deuce', 'third', 'dist']) cfg[k] = $(k).value;
   cfg.first = +$('first').value; cfg.beep = $('beep').checked;
   store.set('cfg', cfg); fillSetup();
@@ -239,12 +276,15 @@ $('tback').onclick = $('menu').onclick = () => show('setup');
 $('share').onclick = openShare; $('sclose').onclick = () => $('sharebox').close();
 $('unshare').onclick = () => { cfg.share = false; store.set('cfg', cfg); $('sharebox').close(); toast('Ya no se comparte'); };
 $('verform').onsubmit = e => { e.preventDefault(); startView($('vercode').value); };
-$('undo').onclick = undo;
+$('undo').onclick = $('seundo').onclick = undo;
+$('sego').onclick = () => { log.push(5); render(); };
+$('seend').onclick = () => $('ask').showModal();
+$('seserve').onclick = () => { if (mode === 'board') swapServer(); };
 $('end').onclick = () => state.over ? toast('El partido ya terminó') : $('ask').showModal();
 $('no').onclick = () => $('ask').close();
 $('finish').onclick = () => { $('ask').close(); finish(); };
 $('again').onclick = $('yes').onclick = () => { $('ask').close(); log = []; holder.reset(); render(); };
-[0, 1].forEach(t => $('t' + t).onclick = e => { full(); keepAwake(); if (mode === 'view') return; e.target.closest('.serve') && state.server === t ? swapServer() : point(t); });
+[0, 1].forEach(t => $('t' + t).onclick = e => { full(); keepAwake(); if (mode === 'view') return; e.target.closest('[data-swap]') && state.server === t ? swapServer() : point(t); });
 addEventListener('keydown', e => {
   if (mode !== 'board' || e.repeat || $('ask').open) return;
   const f = { ArrowLeft: 'one', PageUp: 'one', 1: 'one', ArrowRight: 'two', PageDown: 'two', 2: 'two', ArrowDown: 'five', Backspace: 'five', 5: 'five' }[e.key];
