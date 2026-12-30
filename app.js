@@ -67,12 +67,12 @@ function render() {
   $('board').classList.toggle('golden', s.golden && !s.over);
   $('banner').textContent = s.waiting ? '¿Quién saca?' : s.over ? result(s.lead, nm) : s.change ? 'Cambio de lado' : s.tb ? 'Tie-break' : '';
   $('board').classList.toggle('over', s.over);
-  closed(s.locked && !dev);
+  closed(s.locked);
   setScreen(s, nm);
   if (!remote) { store.set('log', log); share(); }
 }
 
-// Terminado a distancia: queda solo el aviso, sin marcador ni cámara (el dueño sigue viendo el resultado)
+// Terminado a distancia: en todos los teléfonos queda solo el aviso, sin marcador ni cámara
 function closed(on) {
   document.body.classList.toggle('closed', on);
   if (on && !remote) stopCamera();
@@ -212,14 +212,11 @@ function onHand(h, k) {
 let viewer = null;
 const randomId = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
 const sender = new Sender(ok => { if (mode === 'board' && cfg.share) toast(ok ? 'El otro teléfono está al día' : 'Sin internet: el otro teléfono quedó atrasado', 4000); }, (reply, sent) => {
-  // Orden del dueño de terminar este partido: es definitiva, no se puede deshacer
-  if (!reply.end || mode !== 'board' || sent.id !== store.get('match', '') || state.locked) return;
-  const saved = state.over;
+  // Orden del dueño de terminar este partido: es definitiva, borra el puntaje y no lo guarda en el historial.
+  // Si el partido ya había terminado en la cancha, queda como estaba.
+  if (!reply.end || mode !== 'board' || sent.id !== store.get('match', '') || state.over) return;
   $('ask').close(); $('sharebox').close();
-  if (state.waiting) log = [6];
-  log.push(8); render();
-  if (saved) return;
-  if (log.some(x => x < 2)) saveMatch();
+  log = [6, 8]; render();
 });
 function myKey() {
   let k = store.get('key', '');
@@ -301,7 +298,7 @@ async function killMatch() {
 }
 function killText(title, text) { $('killh').textContent = title; $('killp').textContent = text; }
 function askKill() {
-  killText('¿Terminar este partido?', 'Se corta en el teléfono de la cancha y queda guardado como está. No se puede deshacer.');
+  killText('¿Terminar este partido?', 'Se corta en el teléfono de la cancha y se borra el puntaje: no queda en el historial. No se puede deshacer.');
   $('killyes').hidden = false; $('killyes').textContent = 'Terminar partido';
   $('killbox').showModal();
 }
