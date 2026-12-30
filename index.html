@@ -63,6 +63,7 @@ body[data-mode=setup] :is(#board,#testbox),body:is([data-mode=board],[data-mode=
 #toast.on{opacity:1}
 #again{display:none;position:fixed;left:25%;bottom:14px;transform:translateX(-50%)}
 .over #again{display:block}
+.locked #undo,.locked #end{display:none}
 body:has(.over) #toast{bottom:92px}
 .over .low{display:none}
 .pick{display:none;top:50%;transform:translateY(-50%);flex-direction:column;align-items:center;gap:3cqh;font-size:min(15cqh,12cqw);line-height:1.05;pointer-events:none}
@@ -191,7 +192,7 @@ body:has(.over) #toast{bottom:92px}
     <label class="row">Pitido al sumar <input type="checkbox" id="beep"></label>
   </form>
   <form id="verform"><label for="vercode">Ver el marcador de otro teléfono</label><input id="vercode" maxlength="8" placeholder="Código" autocomplete="off" autocapitalize="characters"><button class="btn">Ver</button></form>
-  <p>La imagen de la cámara se procesa en el teléfono: no se graba ni se envía. Si lo mostrás en otro teléfono, solo viajan los puntos y los nombres. Al empezar un partido, el dueño de la app recibe un email con los nombres y un enlace para ver el marcador en vivo y, si hace falta, terminar el partido.</p>
+  <p>La imagen de la cámara se procesa en el teléfono: no se graba ni se envía.</p>
   <section id="histbox" hidden><h2>Partidos</h2><ul id="hist"></ul></section>
 </main>
 
@@ -225,7 +226,7 @@ body:has(.over) #toast{bottom:92px}
   <div id="tinfo"><div id="tsign"></div><div><div id="tmsg">Cargando la cámara</div><small id="tsize"></small><small id="tlast"></small></div><button class="btn" id="tback">Volver</button></div>
 </div>
 <dialog id="ask"><h2>¿Cortar el partido?</h2><button class="btn main" id="finish">Terminar y guardar</button><button class="btn" id="yes">Empezar de cero sin guardar</button><button class="btn" id="no">Seguir jugando</button></dialog>
-<dialog id="killbox" class="box"><h2>¿Terminar este partido?</h2><p>Se corta en el teléfono de la cancha y queda guardado como está.</p><button class="btn main" id="killyes">Terminar partido</button><button class="btn" id="killno">Cancelar</button></dialog>
+<dialog id="killbox" class="box"><h2 id="killh"></h2><p id="killp"></p><button class="btn main" id="killyes">Terminar partido</button><button class="btn" id="killno">Cerrar</button></dialog>
 <dialog id="sharebox"><h2>Mostrar en otro teléfono</h2><p>Escaneá esto con la cámara del otro teléfono, o escribí el código en la app.</p><div id="qr"></div><div id="mycode"></div><button class="btn main" id="sclose">Listo</button><button class="btn" id="send">Enviar el enlace</button><button class="btn" id="unshare">Dejar de compartir</button></dialog>
 <div id="toast" role="status"></div>
 <script type="module" src="app.js"></script>

@@ -5,6 +5,7 @@
   "buildCommand": "sh build.sh",
   "outputDirectory": "dist",
   "regions": ["iad1"],
+  "functions": { "api/end.js": { "maxDuration": 60 } },
   "redirects": [
     { "source": "/:path*", "has": [{ "type": "host", "value": "padel-marcador-iota.vercel.app" }], "destination": "https://padelmarcador.vercel.app/:path*", "permanent": false }
   ]

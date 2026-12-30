@@ -67,4 +67,6 @@ A.equal(run([['one',600],[null,430,true],['one',3000]]),'one');A.equal(run([['on
 A.equal(run([['one',3000]],300),'one');A.equal(run([['one',1500],[null,300],['one',3000]],300),'one');
 // cambio de sacador al empezar el game
 {const o=[],l=[6];for(let g=0;g<9;g++){if(g===2)l.push(2);o.push(C(l,c).player);l.push(...G(g%2))}A.deepEqual(o,[1,2,1,4,3,2,1,4,3]);}
+// 8 = terminado a distancia
+{const q=C([6,...G(0),0,8,0,1,2],c);A(q.over&&q.ended&&q.locked);A.deepEqual([q.games,q.pts,q.server],[[1,0],[1,0],1]);A(!C([6,0,4],c).locked);const w=C([6,...G(0,12),8],c);A(w.locked&&!w.ended&&w.winner===0);A(C([8],c).over)}
 console.log('ALL OK');

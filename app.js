@@ -67,6 +67,7 @@ function render() {
   $('board').classList.toggle('golden', s.golden && !s.over);
   $('banner').textContent = s.waiting ? '¿Quién saca?' : s.over ? result(s.lead, nm) : s.change ? 'Cambio de lado' : s.tb ? 'Tie-break' : '';
   $('board').classList.toggle('over', s.over);
+  $('board').classList.toggle('locked', s.locked);
   setScreen(s, nm);
   if (!remote) { store.set('log', log); share(); }
 }
@@ -92,6 +93,7 @@ function point(t) {
   if (state.over) saveMatch();
 }
 function undo() {
+  if (state.locked) return toast('El partido terminó. Empezá uno nuevo');
   if (state.ended) { // se había cortado por tiempo: el partido sigue
     store.set('hist', store.get('hist', []).slice(1));
     log.pop(); render(); return toast('El partido sigue');
@@ -202,13 +204,13 @@ function onHand(h, k) {
 let viewer = null;
 const randomId = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
 const sender = new Sender(ok => { if (mode === 'board' && cfg.share) toast(ok ? 'El otro teléfono está al día' : 'Sin internet: el otro teléfono quedó atrasado', 4000); }, (reply, sent) => {
-  // Orden del dueño de terminar este partido. Cada orden se cumple una sola vez.
-  if (!reply.end || mode !== 'board' || sent.id !== store.get('match', '') || reply.end <= store.get('endAt', 0)) return;
-  store.set('endAt', reply.end);
-  if (state.over) return;
+  // Orden del dueño de terminar este partido: es definitiva, no se puede deshacer
+  if (!reply.end || mode !== 'board' || sent.id !== store.get('match', '') || state.locked) return;
+  const saved = state.over;
   $('ask').close();
   if (state.waiting) log = [6];
-  log.push(4); render();
+  log.push(8); render();
+  if (saved) return;
   if (log.some(x => x < 2)) saveMatch();
   toast('El partido se terminó a distancia', 8000);
 });
@@ -271,14 +273,30 @@ function onRemote(d) {
   if (dev) dev.id = d.dev ? d.id : null;
   render();
   document.body.classList.toggle('dev', !!dev?.id && !state.over);
+  if (state.over && $('killbox').open) { $('killbox').close(); toast('Partido terminado', 5000); }
   if (old >= 0 && remote.log.length === old + 1 && remote.log[old] < 2) flash(remote.log[old]);
 }
 async function killMatch() {
-  $('killbox').close();
+  const mine = dev;
+  killText('Terminando…', 'Esperando la respuesta del teléfono de la cancha. Puede tardar hasta 25 segundos.');
+  $('killyes').hidden = true;
+  let r = null;
   try {
-    const r = await fetch('./api/end', { method: 'POST', body: JSON.stringify(dev), signal: AbortSignal.timeout(10000) });
-    toast(r.ok ? 'Orden enviada. Termina en unos segundos' : 'No se pudo terminar el partido', 6000);
-  } catch { toast('Sin internet: probá de nuevo', 5000); }
+    const a = await fetch('./api/end', { method: 'POST', body: JSON.stringify(dev), signal: AbortSignal.timeout(45000) });
+    r = a.ok || a.status === 410 ? await a.json() : {};
+  } catch {}
+  if (dev !== mine || state.over) return;
+  if (r?.done || r?.error) return $('killbox').close();
+  $('killyes').hidden = false; $('killyes').textContent = 'Reintentar';
+  if (r?.done === false) killText('No se pudo terminar', `El teléfono de la cancha no respondió: está sin internet o con la app cerrada. Última conexión: ${new Date(r.seen).toLocaleTimeString('es', { hour: 'numeric', minute: '2-digit' })}. Si vuelve a conectarse con este partido abierto, termina solo.`);
+  else killText('No se pudo confirmar', r ? 'El servidor no pudo enviar la orden. Probá de nuevo.' : 'Este teléfono, el tuyo, se quedó sin conexión. Revisá tu internet y probá de nuevo.');
+  if (!$('killbox').open) $('killbox').showModal();
+}
+function killText(title, text) { $('killh').textContent = title; $('killp').textContent = text; }
+function askKill() {
+  killText('¿Terminar este partido?', 'Se corta en el teléfono de la cancha y queda guardado como está. No se puede deshacer.');
+  $('killyes').hidden = false; $('killyes').textContent = 'Terminar partido';
+  $('killbox').showModal();
 }
 function startView(code, token) {
   code = cleanCode(code);
@@ -348,7 +366,7 @@ $('tback').onclick = $('menu').onclick = () => show('setup');
 $('share').onclick = openShare; $('sclose').onclick = () => $('sharebox').close();
 $('unshare').onclick = () => { cfg.share = false; store.set('cfg', cfg); $('sharebox').close(); toast('Ya no se comparte'); };
 $('verform').onsubmit = e => { e.preventDefault(); startView($('vercode').value); };
-$('kill').onclick = $('kill2').onclick = () => $('killbox').showModal();
+$('kill').onclick = $('kill2').onclick = askKill;
 $('killno').onclick = () => $('killbox').close(); $('killyes').onclick = killMatch;
 $('undo').onclick = $('seundo').onclick = undo;
 $('sego').onclick = () => { log.push(5); render(); };
