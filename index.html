@@ -37,6 +37,8 @@ body[data-mode=setup] :is(#board,#testbox),body:is([data-mode=board],[data-mode=
 .pts{top:51.5cqh;transform:translateY(-50%);font-size:min(60cqh,88cqw);line-height:.8;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .low{bottom:3.5cqh;display:flex;justify-content:center;align-items:baseline;gap:.22em;font-size:min(23cqh,30cqw);line-height:.85}
 .low small{font-size:.36em}
+.golden .pts{font-size:min(44cqh,31cqw);letter-spacing:0}
+.golden .who .on{font-size:1.1em}
 .flash .pts{animation:hit .5s}
 @keyframes hit{0%{transform:translateY(-50%) scale(1.18)}100%{transform:translateY(-50%) scale(1)}}
 .over .team:not(.won){opacity:.45}
@@ -90,7 +92,6 @@ body[data-mode=setup] :is(#board,#testbox),body:is([data-mode=board],[data-mode=
 .signs span{font-size:32px}
 .signs li:nth-child(1){background:var(--ball);color:var(--net)}
 .signs li:nth-child(2){background:var(--court)}
-.signs li:nth-child(3){grid-column:1/-1;justify-content:center}
 .btn{display:block;width:100%;min-height:56px;border:2px solid #51606E;background:none;border-radius:10px;font-size:22px;cursor:pointer;margin-bottom:10px;padding:8px 16px}
 .main{background:var(--ball);border-color:var(--ball);color:var(--net)}
 #again{width:auto;background:var(--line);border-color:var(--line);color:var(--net);margin:0}
@@ -164,7 +165,7 @@ body[data-mode=setup] :is(#board,#testbox),body:is([data-mode=board],[data-mode=
   <h1>Marcador de pádel</h1>
   <ul class="signs">
     <li><span>☝🏻</span>Punto nosotros</li><li><span>✌🏻</span>Punto ellos</li>
-    <li><span>✋🏻</span>Borrar último</li>
+    <li><span>✋🏻</span>Borrar último</li><li><span>👎🏻</span>Cambiar sacador</li>
   </ul>
   <button class="btn main" id="resume" hidden></button>
   <button class="btn main" id="go">Empezar partido</button>
@@ -208,7 +209,7 @@ body[data-mode=setup] :is(#board,#testbox),body:is([data-mode=board],[data-mode=
     <div class="seres"><h2 id="sewho"></h2><div id="sescore"></div><p id="sesets"></p></div>
     <div class="senext"><div id="sechange"></div><p id="senote"></p><button id="seserve"></button>
       <button class="btn" id="sego"></button>
-      <p class="sehint">O marcá el primer punto con ☝🏻 o ✌🏻</p>
+      <p class="sehint">O marcá el primer punto con ☝🏻 o ✌🏻 · 👎🏻 cambia el sacador</p>
       <div class="semin"><button id="seundo">Corregir punto</button><button id="seend">Terminar partido</button></div></div>
   </section>
 </div>

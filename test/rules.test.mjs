@@ -53,9 +53,18 @@ A(!ch(G(0,12),q));A(ch(G(0,6),{first:0,deuce:'uno',third:'full'}));A(!ch(G(0,1),
 A(ch(G(0,1),a2));A(!ch(G(0,2),a2));A(ch(G(0,6),a2));A(ch([...t,0,1,0,1,0,1],a2));A(ch([...t,0,1,0,1,0,1],c));}
 // random invariants
 for(let k=0;k<20000;k++){const l=[];const cf={first:k%2,deuce:['uno','oro','star','clasico'][k%4],third:k%3?'full':'super'};let st;do{l.push(+(Math.random()<.5));st=C(l.slice(),cf)}while(st.winner===null&&l.length<600&&k<300);if(k<300){A(st.winner!==null);A.equal(st.won[st.winner],2);for(const x of st.sets){const h=Math.max(...x.g),m=Math.min(...x.g);A((h===6&&m<=4)||(h===7&&m>=5)||(h>=10&&h-m>=2),JSON.stringify(x))}}else break}
-// holder
-const run=(seq)=>{const h=new Holder();let n=1000,f=[];for(const[x,ms]of seq)for(let e=n+ms;n<e;n+=100){const r=h.update(x,n);if(r.fire)f.push(r.fire)}return f.join()};
-A.equal(run([['one',500],[null,1000]]),'');A.equal(run([['one',5000]]),'one');A.equal(run([['one',600],[null,100],['one',600]]),'one');
-A.equal(run([['one',1200],['five',9000]]),'one');A.equal(run([['one',1200],[null,600],['one',1500]]),'one');
-A.equal(run([['one',1200],[null,5000],['two',1200]]),'one,two');A.equal(run([['one',1200],[null,600],['five',1800]]),'one,five');A.equal(run([['two',1200],[null,600],['one',1200]]),'two');A.equal(run([['five',1300]]),'');A.equal(run([['five',1800],[null,600],['one',1200]]),'five,one');A.equal(run([['two',1200],['five',9000]]),'two');
+// tiempos de las señas: [seña, ms, mano a la vista]
+const run=(seq,dt=66)=>{const h=new Holder();let n=1000;const f=[];for(const[x,ms,near]of seq)for(const e=n+ms;n<e;n+=dt){const r=h.update(x,n,near);if(r.fire)f.push(r.fire)}return f.join()};
+for(const dt of [40,66,100,150]){
+  A.equal(run([['one',300],[null,1000]],dt),'');A.equal(run([['one',700]],dt),'one');A.equal(run([['one',8000]],dt),'one');
+  A.equal(run([['one',650],[null,500],['one',650],[null,500],['two',650]],dt),'one,one,two'); // seguidos, sin espera
+  A.equal(run([['two',650],[null,500],['five',950]],dt),'two,five');A.equal(run([['one',650],['five',3000]],dt),'one'); // sin bajar la mano no borra
+  A.equal(run([['one',650],['two',3000]],dt),'one');A.equal(run([['five',500],[null,900]],dt),'');A.equal(run([['down',950]],dt),'down');
+  A.equal(run([['one',150],['two',700]],dt),'two'); // al levantar dos dedos se ve uno un momento
+}
+A.equal(run([['one',600],[null,200],['one',3000]]),'one'); // la cámara pierde la mano un instante: no duplica
+A.equal(run([['one',600],[null,430,true],['one',3000]]),'one');A.equal(run([['one',600],[null,700,true],['one',700]]),'one,one');
+A.equal(run([['one',3000]],300),'one');A.equal(run([['one',1500],[null,300],['one',3000]],300),'one');
+// cambio de sacador al empezar el game
+{const o=[],l=[6];for(let g=0;g<9;g++){if(g===2)l.push(2);o.push(C(l,c).player);l.push(...G(g%2))}A.deepEqual(o,[1,2,1,4,3,2,1,4,3]);}
 console.log('ALL OK');

@@ -57,14 +57,15 @@ function render() {
   const s = state, nm = names();
   [0, 1].forEach(t => {
     who(t, s, nm);
-    $('pts' + t).textContent = s.over ? (s.sets.length ? s.won : s.games)[t] : s.label[t];
+    $('pts' + t).textContent = s.over ? (s.sets.length ? s.won : s.games)[t] : s.golden ? ['GOLDEN', 'POINT'][t] : s.label[t];
     $('games' + t).textContent = s.over || s.sup ? '' : s.games[t];
     $('gl' + t).textContent = s.over ? '' : s.sup ? 'super tie-break' : 'games';
     $('t' + t).classList.toggle('won', s.over && s.lead !== 1 - t);
   });
   $('sets').innerHTML = setScores(s).map(g => `<li><b>${g[0]}</b><b>${g[1]}</b></li>`).join('');
   $('board').classList.toggle('choose', s.waiting);
-  $('banner').textContent = s.waiting ? '¿Quién saca?' : s.over ? result(s.lead, nm) : s.golden ? 'Punto de oro' : s.change ? 'Cambio de lado' : s.tb ? 'Tie-break' : '';
+  $('board').classList.toggle('golden', s.golden && !s.over);
+  $('banner').textContent = s.waiting ? '¿Quién saca?' : s.over ? result(s.lead, nm) : s.change ? 'Cambio de lado' : s.tb ? 'Tie-break' : '';
   $('board').classList.toggle('over', s.over);
   setScreen(s, nm);
   if (!remote) { store.set('log', log); share(); }
@@ -116,16 +117,22 @@ function saveMatch() {
 }
 // Cambia el orden dentro de la pareja que saca (1 por 3, o 2 por 4)
 function swapServer() { if (!state.over) { log.push(2 + state.server); render(); } }
-const ACT = { one: () => point(0), two: () => point(1), five: undo };
+// Con la seña, solo al empezar un game
+function swapSign() {
+  if (state.waiting || state.over) return;
+  if (state.pts[0] || state.pts[1]) return toast('El sacador se cambia al empezar el game');
+  swapServer(); beep(2, 620); toast('Saca ' + (players()[state.player - 1] || 'el jugador ' + state.player));
+}
+const ACT = { one: () => point(0), two: () => point(1), five: undo, down: swapSign };
 
 /* ---------- sonido ---------- */
 let ac;
-function beep(n) {
+function beep(n, hz) {
   if (!cfg.beep || !ac) return;
   ac.resume();
   for (let i = 0; i < n; i++) {
     const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * 0.2;
-    o.type = 'square'; o.frequency.value = n === 3 ? 440 : 1050;
+    o.type = 'square'; o.frequency.value = hz || (n === 3 ? 440 : 1050);
     g.gain.setValueAtTime(0.35, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
     o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 0.15);
   }
@@ -164,7 +171,7 @@ function tick() {
   if (mode === 'setup' || !detector) { looping = false; return; }
   requestAnimationFrame(tick);
   const now = performance.now();
-  if (now - lastRun < 100 || video.readyState < 2 || document.hidden) return;
+  if (now - lastRun < 66 || video.readyState < 2 || document.hidden) return;
   lastRun = now;
   const W = video.videoWidth, H = video.videoHeight, z = finder.next(W, H);
   let h;
@@ -174,9 +181,9 @@ function tick() {
     cx.drawImage(video, -z.x * k, -z.y * k, W * k, H * k);
     h = finder.read(detector.detect(crop), z, W, H, +cfg.dist);
   } catch (e) { console.error(e); return; }
-  onHand(h, holder.update(h.sign, now));
+  onHand(h, holder.update(h.sign, now, h.near));
 }
-const EMO = { one: '☝🏻', two: '✌🏻', five: '✋🏻' };
+const EMO = { one: '☝🏻', two: '✌🏻', five: '✋🏻', down: '👎🏻' };
 function onHand(h, k) {
   $('cam').style.setProperty('--p', k.p);
   $('cam').classList.toggle('seen', h.near);
@@ -187,7 +194,7 @@ function onHand(h, k) {
     $('tsign').textContent = h.sign ? EMO[h.sign] : '';
     $('tmsg').textContent = h.sign ? 'La veo' : h.size ? (h.near ? 'Veo la mano, no la seña' : 'Muy lejos para este ajuste') : 'No veo ninguna mano';
     $('tsize').textContent = h.size ? 'Tamaño de la mano: ' + (h.size * 100).toFixed(1) : '';
-    if (k.fire) { beep({ one: 1, two: 2, five: 3 }[k.fire]); $('tlast').textContent = 'Última seña aceptada: ' + EMO[k.fire]; }
+    if (k.fire) { k.fire === 'down' ? beep(2, 620) : beep({ one: 1, two: 2, five: 3 }[k.fire]); $('tlast').textContent = 'Última seña aceptada: ' + EMO[k.fire]; }
   } else if (k.fire && !$('ask').open && !state.ended && !(state.setEnd && k.fire === 'five')) ACT[k.fire]();
 }
 
@@ -327,7 +334,7 @@ $('again').onclick = $('yes').onclick = () => { $('ask').close(); newMatch(); ho
 [0, 1].forEach(t => $('t' + t).onclick = e => { full(); keepAwake(); if (mode === 'view') return; e.target.closest('[data-swap]') && state.server === t ? swapServer() : point(t); });
 addEventListener('keydown', e => {
   if (mode !== 'board' || e.repeat || $('ask').open) return;
-  const f = { ArrowLeft: 'one', PageUp: 'one', 1: 'one', ArrowRight: 'two', PageDown: 'two', 2: 'two', ArrowDown: 'five', Backspace: 'five', 5: 'five' }[e.key];
+  const f = { ArrowLeft: 'one', PageUp: 'one', 1: 'one', ArrowRight: 'two', PageDown: 'two', 2: 'two', ArrowDown: 'five', Backspace: 'five', 5: 'five', ArrowUp: 'down' }[e.key];
   if (f) { e.preventDefault(); ACT[f](); }
 });
 show('setup');

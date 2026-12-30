@@ -8,9 +8,10 @@ App: https://padelmarcador.vercel.app
 | --- | --- |
 | ☝🏻 | Punto de Nosotros |
 | ✌🏻 | Punto de Ellos |
-| ✋🏻 | Borra el último punto (se sostiene un poco más) |
+| ✋🏻 | Borra el último punto |
+| 👎🏻 | Cambia el sacador por su compañero, solo con el game 0-0 |
 
-La seña se sostiene alrededor de 1 segundo. También se puede tocar la pantalla.
+☝🏻 y ✌🏻 se sostienen casi medio segundo; ✋🏻 y 👎🏻, 0,7 segundos. Entre una seña y otra hay que bajar la mano un instante. También se puede tocar la pantalla.
 
 Se pueden cargar los nombres de los 4 jugadores: 1 y 3 son Nosotros, 2 y 4 son Ellos. El que saca aparece resaltado; al tocar su nombre se cambia por el compañero. Sin nombres, se muestra el número.
 
