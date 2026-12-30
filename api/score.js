@@ -1,6 +1,7 @@
 // Guarda por unas horas el último marcador de cada teléfono principal, para mostrarlo en otro.
 import { getCache } from '@vercel/functions';
 import { codeFor, cleanCode } from '../code.js';
+import { isDev } from './_token.js';
 
 const TTL = 6 * 3600;
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -10,7 +11,11 @@ export async function GET(request) {
   const code = cleanCode(new URL(request.url, 'http://x').searchParams.get('c') || '');
   if (code.length !== 6) return json({ error: 'code' }, 400);
   const s = await getCache().get('score:' + code);
-  return s ? json({ ...s, age: Math.max(0, Date.now() - s.at) }) : json({ error: 'empty' }, 404);
+  const token = request.headers.get('x-dev'), dev = !!s && isDev(token, code, s.id);
+  // Sin compartir, solo lo ve el dueño con el enlace de ese partido
+  if (!s || (!s.pub && !dev)) return json({ error: s && token ? 'gone' : 'empty' }, s && token ? 410 : 404);
+  const { id, pub, ...score } = s;
+  return json({ ...score, age: Math.max(0, Date.now() - s.at), ...(dev ? { dev: true, id } : {}) });
 }
 
 export async function POST(request) {
@@ -22,8 +27,10 @@ export async function POST(request) {
     && b.names.every(n => typeof n === 'string' && n.length > 0 && n.length <= 30) && oneOf(b.first, [0, 1, 2, 3])
     && oneOf(b.deuce, ['uno', 'oro', 'star', 'clasico']) && oneOf(b.third, ['full', 'super']) && oneOf(b.sides, [undefined, 'set', 'ambos', 'regla'])
     && (b.players === undefined || (Array.isArray(b.players) && b.players.length === 4 && b.players.every(n => typeof n === 'string' && n.length <= 12)));
-  if (!ok) return json({ error: 'data' }, 400);
-  const { log, names, players, first, deuce, third, sides } = b;
-  await getCache().set('score:' + await codeFor(b.key), { log, names, players, first, deuce, third, sides, at: Date.now() }, { ttl: TTL });
-  return json({ ok: true });
+  if (!ok || !(b.id === undefined || /^[0-9a-f]{32}$/.test(b.id))) return json({ error: 'data' }, 400);
+  const { log, names, players, first, deuce, third, sides, id = '', pub = true } = b;
+  const code = await codeFor(b.key), cache = getCache();
+  await cache.set('score:' + code, { id, pub: pub !== false, log, names, players, first, deuce, third, sides, at: Date.now() }, { ttl: TTL });
+  const end = id ? await cache.get('end:' + code) : null; // orden de terminar a distancia
+  return json({ ok: true, ...(end && end.id === id ? { end: end.at } : {}) });
 }

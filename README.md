@@ -54,4 +54,4 @@ La imagen de la cámara se procesa en el teléfono: no se graba ni se envía. Al
 
 ## Aviso por email
 
-`api/start.js` manda un email cada vez que empieza un partido. Necesita en Vercel las variables `AGENTMAIL_API_KEY`, `AGENTMAIL_INBOX` y `NOTIFY_TO`.
+`api/start.js` manda un email cada vez que empieza un partido, con un enlace privado para ver ese marcador en vivo y terminarlo a distancia (`api/end.js`). La orden le llega al teléfono de la cancha en unos 10 segundos, si tiene la app abierta y con internet. Necesita en Vercel las variables `AGENTMAIL_API_KEY`, `AGENTMAIL_INBOX` y `NOTIFY_TO`.

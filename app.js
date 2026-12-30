@@ -201,16 +201,29 @@ function onHand(h, k) {
 /* ---------- segundo teléfono ---------- */
 let viewer = null;
 const randomId = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
-const sender = new Sender(ok => { if (mode === 'board') toast(ok ? 'El otro teléfono está al día' : 'Sin internet: el otro teléfono quedó atrasado', 4000); });
+const sender = new Sender(ok => { if (mode === 'board' && cfg.share) toast(ok ? 'El otro teléfono está al día' : 'Sin internet: el otro teléfono quedó atrasado', 4000); }, (reply, sent) => {
+  // Orden del dueño de terminar este partido. Cada orden se cumple una sola vez.
+  if (!reply.end || mode !== 'board' || sent.id !== store.get('match', '') || reply.end <= store.get('endAt', 0)) return;
+  store.set('endAt', reply.end);
+  if (state.over) return;
+  $('ask').close();
+  if (state.waiting) log = [6];
+  log.push(4); render();
+  if (log.some(x => x < 2)) saveMatch();
+  toast('El partido se terminó a distancia', 8000);
+});
 function myKey() {
   let k = store.get('key', '');
   if (!/^[0-9a-f]{32}$/.test(k)) { k = randomId(); store.set('key', k); }
   return k;
 }
 function share() {
-  if (cfg.share && mode === 'board') sender.send({ key: myKey(), log: log.join(''), names: names(), players: cfg.players, first: 0, deuce: cfg.deuce, third: cfg.third, sides: cfg.sides });
+  if (mode !== 'board') return;
+  let id = store.get('match', '');
+  if (!id) store.set('match', id = randomId());
+  if (cfg.share || store.get('told', '') === id) sender.send({ key: myKey(), id, pub: !!cfg.share, log: log.join(''), names: names(), players: cfg.players, first: 0, deuce: cfg.deuce, third: cfg.third, sides: cfg.sides });
 }
-setInterval(share, 20000);
+setInterval(share, 10000);
 
 /* ---------- aviso por email de partido nuevo ---------- */
 // Un aviso por partido. Si no hay internet queda pendiente y se manda después.
@@ -218,8 +231,8 @@ function announce() {
   const id = store.get('match', '');
   if (!id || store.get('told', '') === id) return;
   store.set('told', id);
-  store.set('mail', [...store.get('mail', []), { id, at: Date.now(), players: cfg.players }].slice(-5));
-  sendMail();
+  store.set('mail', [...store.get('mail', []), { id, at: Date.now(), players: cfg.players, key: myKey() }].slice(-5));
+  sendMail(); share();
 }
 let mailing = false;
 async function sendMail() {
@@ -250,20 +263,32 @@ async function openShare() {
     $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 16, scalable: true });
   } catch (e) { console.error(e); }
 }
-const VSTAT = { live: 'En vivo', wait: 'Esperando al otro teléfono', late: 'El otro teléfono no responde', off: 'Sin internet' };
+const VSTAT = { live: 'En vivo', wait: 'Esperando al otro teléfono', late: 'El otro teléfono no responde', off: 'Sin internet', gone: 'Ese partido ya no está en curso' };
+let dev = null; // llave del dueño: { code, token, id }
 function onRemote(d) {
   const old = remote ? remote.log.length : -1;
   remote = { log: [...d.log].map(Number), cfg: d, names: d.names, players: d.players || ['', '', '', ''] };
+  if (dev) dev.id = d.dev ? d.id : null;
   render();
+  document.body.classList.toggle('dev', !!dev?.id && !state.over);
   if (old >= 0 && remote.log.length === old + 1 && remote.log[old] < 2) flash(remote.log[old]);
 }
-function startView(code) {
+async function killMatch() {
+  $('killbox').close();
+  try {
+    const r = await fetch('./api/end', { method: 'POST', body: JSON.stringify(dev), signal: AbortSignal.timeout(10000) });
+    toast(r.ok ? 'Orden enviada. Termina en unos segundos' : 'No se pudo terminar el partido', 6000);
+  } catch { toast('Sin internet: probá de nuevo', 5000); }
+}
+function startView(code, token) {
   code = cleanCode(code);
   if (code.length !== 6) return toast('El código tiene 6 letras o números');
-  store.set('ver', code);
+  dev = token ? { code, token, id: null } : null;
+  if (!dev) store.set('ver', code);
   remote = { log: [], cfg, names: ['Nosotros', 'Ellos'], players: ['', '', '', ''] };
   show('view');
-  viewer = new Viewer(code, onRemote, st => { $('vstat').textContent = VSTAT[st]; $('vstat').dataset.st = st; });
+  viewer = new Viewer(code, token, onRemote, st => { $('vstat').textContent = VSTAT[st]; $('vstat').dataset.st = st;
+    if (st === 'gone') { document.body.classList.remove('dev'); $('killbox').close(); } });
 }
 
 /* ---------- pantalla siempre encendida ---------- */
@@ -279,7 +304,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden || mod
 /* ---------- pantallas ---------- */
 function show(m) {
   mode = m; document.body.dataset.mode = m; holder.reset();
-  if (m === 'setup') { $('ask').close(); sender.stop(); viewer?.stop(); viewer = null; remote = null; stream?.getTracks().forEach(t => t.stop()); stream = null; lock?.release?.(); lock = null; fillSetup(); return; }
+  if (m === 'setup') { $('ask').close(); $('killbox').close(); document.body.classList.remove('dev'); if (dev) { dev = null; history.replaceState(null, '', './'); } sender.stop(); viewer?.stop(); viewer = null; remote = null; stream?.getTracks().forEach(t => t.stop()); stream = null; lock?.release?.(); lock = null; fillSetup(); return; }
   if (m === 'view') { $('vstat').textContent = 'Conectando'; $('vstat').dataset.st = 'wait'; full(); keepAwake(); render(); return; }
   $(m === 'test' ? 'testbox' : 'cam').prepend(video);
   ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume();
@@ -323,6 +348,8 @@ $('tback').onclick = $('menu').onclick = () => show('setup');
 $('share').onclick = openShare; $('sclose').onclick = () => $('sharebox').close();
 $('unshare').onclick = () => { cfg.share = false; store.set('cfg', cfg); $('sharebox').close(); toast('Ya no se comparte'); };
 $('verform').onsubmit = e => { e.preventDefault(); startView($('vercode').value); };
+$('kill').onclick = $('kill2').onclick = () => $('killbox').showModal();
+$('killno').onclick = () => $('killbox').close(); $('killyes').onclick = killMatch;
 $('undo').onclick = $('seundo').onclick = undo;
 $('sego').onclick = () => { log.push(5); render(); };
 $('seend').onclick = () => $('ask').showModal();
@@ -340,5 +367,6 @@ addEventListener('keydown', e => {
 show('setup');
 sendMail();
 const ver = new URLSearchParams(location.search).get('ver');
-if (ver) { history.replaceState(null, '', './'); startView(ver); if (document.fullscreenEnabled) toast('Tocá la pantalla para verla completa', 5000); }
+const devKey = location.hash.match(/^#dev=([0-9a-f]{32})$/)?.[1];
+if (ver) { if (!devKey) history.replaceState(null, '', './'); startView(ver, devKey); if (document.fullscreenEnabled) toast('Tocá la pantalla para verla completa', 5000); }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});

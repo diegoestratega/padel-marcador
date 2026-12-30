@@ -4,7 +4,7 @@ const call = (url, opt) => fetch(url, { cache: 'no-store', signal: AbortSignal.t
 
 // Envía siempre lo último; si falla, reintenta hasta lograrlo
 export class Sender {
-  constructor(onState) { this.onState = onState; this.next = null; this.busy = false; this.ok = true; }
+  constructor(onState, onReply) { this.onState = onState; this.onReply = onReply; this.next = null; this.busy = false; this.ok = true; }
   async send(data) {
     this.next = data;
     if (this.busy) return;
@@ -12,9 +12,10 @@ export class Sender {
     while (this.next) {
       const now = this.next;
       this.next = null;
-      let ok = false;
-      try { ok = (await call('./api/score', { method: 'POST', body: JSON.stringify(now) })).ok; } catch {}
+      let ok = false, reply = null;
+      try { const r = await call('./api/score', { method: 'POST', body: JSON.stringify(now) }); ok = r.ok; reply = ok ? await r.json() : null; } catch {}
       if (ok !== this.ok) { this.ok = ok; this.onState(ok); }
+      if (reply) this.onReply(reply, now);
       if (!ok) { this.next ||= now; await wait(3000); }
     }
     this.busy = false;
@@ -22,9 +23,10 @@ export class Sender {
   stop() { this.next = null; }
 }
 
-// Pregunta por el marcador cada 1,5 segundos. onData(datos) y onState('live' | 'wait' | 'late' | 'off')
+// Pregunta por el marcador cada 1,5 segundos. onData(datos) y onState('live' | 'wait' | 'late' | 'off' | 'gone')
+// token: llave del dueño, solo para el partido del enlace que recibió por email
 export class Viewer {
-  constructor(code, onData, onState) { this.code = code; this.onData = onData; this.onState = onState; this.on = true; this.fails = 0; this.run(); }
+  constructor(code, token, onData, onState) { this.code = code; this.token = token; this.onData = onData; this.onState = onState; this.on = true; this.fails = 0; this.run(); }
   async run() {
     while (this.on) {
       if (!document.hidden) await this.ask();
@@ -33,13 +35,13 @@ export class Viewer {
   }
   async ask() {
     try {
-      const r = await call('./api/score?c=' + this.code);
-      if (!r.ok && r.status !== 404) throw 0;
+      const r = await call('./api/score?c=' + this.code, this.token ? { headers: { 'x-dev': this.token } } : {});
+      if (!r.ok && r.status !== 404 && r.status !== 410) throw 0;
       const d = await r.json();
       if (!this.on) return;
       this.fails = 0;
       if (r.ok) this.onData(d);
-      this.onState(!r.ok ? 'wait' : d.age > 60000 ? 'late' : 'live');
+      this.onState(r.status === 410 ? 'gone' : !r.ok ? 'wait' : d.age > 60000 ? 'late' : 'live');
     } catch { if (this.on && ++this.fails > 2) this.onState('off'); }
   }
   stop() { this.on = false; }

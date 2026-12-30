@@ -63,6 +63,7 @@ body[data-mode=setup] :is(#board,#testbox),body:is([data-mode=board],[data-mode=
 #toast.on{opacity:1}
 #again{display:none;position:fixed;left:25%;bottom:14px;transform:translateX(-50%)}
 .over #again{display:block}
+body:has(.over) #toast{bottom:92px}
 .over .low{display:none}
 .pick{display:none;top:50%;transform:translateY(-50%);flex-direction:column;align-items:center;gap:3cqh;font-size:min(15cqh,12cqw);line-height:1.05;pointer-events:none}
 .pick i{font-style:normal;font-size:min(42cqh,40cqw);line-height:1}
@@ -110,9 +111,13 @@ body[data-mode=setup] :is(#board,#testbox),body:is([data-mode=board],[data-mode=
 .del{flex:none;min-width:48px;min-height:48px;border:0;border-radius:8px;background:none;color:#B4C0CB;font-size:28px;line-height:1;cursor:pointer}
 .del.sure{background:#FF5A4F;color:var(--net);font-size:18px;padding:0 14px}
 
-#ask{margin:auto;padding:26px 24px 16px;border:0;border-radius:14px;background:#1A232C;color:var(--line);width:min(92vw,380px)}
-#ask::backdrop{background:rgba(10,15,20,.7)}
-#ask h2{font-size:32px;line-height:1;margin-bottom:18px}
+#kill,#kill2{display:none!important}
+.dev #kill{display:grid!important;background:#FF5A4F;color:var(--net)}
+.dev #kill2{display:block!important;max-width:360px;margin:10px auto 0;border-color:currentColor}
+.box p{color:#B4C0CB;margin:-6px 0 18px}
+#ask,.box{margin:auto;padding:26px 24px 16px;border:0;border-radius:14px;background:#1A232C;color:var(--line);width:min(92vw,380px)}
+#ask::backdrop,.box::backdrop{background:rgba(10,15,20,.7)}
+#ask h2,.box h2{font-size:32px;line-height:1;margin-bottom:18px}
 #setend{position:fixed;inset:0;z-index:3;display:grid;grid-template-columns:1fr 1fr;align-items:center;text-align:center;padding:12px 16px;gap:8px 20px;--fg:var(--net);--bg:var(--ball);background:var(--bg);color:var(--fg);--p:0}
 #setend[data-w="1"]{--fg:var(--line);--bg:var(--court)}
 #setend::after{content:"";position:absolute;left:0;bottom:0;height:12px;width:100%;background:var(--fg);transform:scaleX(var(--p));transform-origin:left}
@@ -186,7 +191,7 @@ body[data-mode=setup] :is(#board,#testbox),body:is([data-mode=board],[data-mode=
     <label class="row">Pitido al sumar <input type="checkbox" id="beep"></label>
   </form>
   <form id="verform"><label for="vercode">Ver el marcador de otro teléfono</label><input id="vercode" maxlength="8" placeholder="Código" autocomplete="off" autocapitalize="characters"><button class="btn">Ver</button></form>
-  <p>La imagen de la cámara se procesa en el teléfono: no se graba ni se envía. Si lo mostrás en otro teléfono, solo viajan los puntos y los nombres. Al empezar un partido, los nombres de los jugadores se envían por email al dueño de la app.</p>
+  <p>La imagen de la cámara se procesa en el teléfono: no se graba ni se envía. Si lo mostrás en otro teléfono, solo viajan los puntos y los nombres. Al empezar un partido, el dueño de la app recibe un email con los nombres y un enlace para ver el marcador en vivo y, si hace falta, terminar el partido.</p>
   <section id="histbox" hidden><h2>Partidos</h2><ul id="hist"></ul></section>
 </main>
 
@@ -200,6 +205,7 @@ body[data-mode=setup] :is(#board,#testbox),body:is([data-mode=board],[data-mode=
     <div class="tools">
       <button id="undo" aria-label="Borrar último punto"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
       <button id="end" aria-label="Terminar o empezar de cero"><svg viewBox="0 0 24 24"><path d="M6 21V4M6 5h12l-3 4 3 4H6"/></svg></button>
+      <button id="kill" aria-label="Terminar el partido a distancia"><svg viewBox="0 0 24 24"><path d="M6 21V4M6 5h12l-3 4 3 4H6"/></svg></button>
       <button id="menu" aria-label="Menú"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     </div>
   </div>
@@ -210,7 +216,8 @@ body[data-mode=setup] :is(#board,#testbox),body:is([data-mode=board],[data-mode=
     <div class="senext"><div id="sechange"></div><p id="senote"></p><button id="seserve"></button>
       <button class="btn" id="sego"></button>
       <p class="sehint">O marcá el primer punto con ☝🏻 o ✌🏻 · 👎🏻 cambia el sacador</p>
-      <div class="semin"><button id="seundo">Corregir punto</button><button id="seend">Terminar partido</button></div></div>
+      <div class="semin"><button id="seundo">Corregir punto</button><button id="seend">Terminar partido</button></div>
+      <button class="btn" id="kill2">Terminar partido a distancia</button></div>
   </section>
 </div>
 
@@ -218,6 +225,7 @@ body[data-mode=setup] :is(#board,#testbox),body:is([data-mode=board],[data-mode=
   <div id="tinfo"><div id="tsign"></div><div><div id="tmsg">Cargando la cámara</div><small id="tsize"></small><small id="tlast"></small></div><button class="btn" id="tback">Volver</button></div>
 </div>
 <dialog id="ask"><h2>¿Cortar el partido?</h2><button class="btn main" id="finish">Terminar y guardar</button><button class="btn" id="yes">Empezar de cero sin guardar</button><button class="btn" id="no">Seguir jugando</button></dialog>
+<dialog id="killbox" class="box"><h2>¿Terminar este partido?</h2><p>Se corta en el teléfono de la cancha y queda guardado como está.</p><button class="btn main" id="killyes">Terminar partido</button><button class="btn" id="killno">Cancelar</button></dialog>
 <dialog id="sharebox"><h2>Mostrar en otro teléfono</h2><p>Escaneá esto con la cámara del otro teléfono, o escribí el código en la app.</p><div id="qr"></div><div id="mycode"></div><button class="btn main" id="sclose">Listo</button><button class="btn" id="send">Enviar el enlace</button><button class="btn" id="unshare">Dejar de compartir</button></dialog>
 <div id="toast" role="status"></div>
 <script type="module" src="app.js"></script>
