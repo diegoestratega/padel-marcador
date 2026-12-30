@@ -63,7 +63,9 @@ body[data-mode=setup] :is(#board,#testbox),body:is([data-mode=board],[data-mode=
 #toast.on{opacity:1}
 #again{display:none;position:fixed;left:25%;bottom:14px;transform:translateX(-50%)}
 .over #again{display:block}
-.locked #undo,.locked #end{display:none}
+#closed{display:none;position:fixed;inset:0;z-index:9;background:var(--net);color:var(--line);place-content:center;text-align:center;padding:24px;font-size:clamp(44px,13vmin,120px);line-height:1.05;font-weight:700;text-wrap:balance}
+.closed #closed{display:grid}
+.closed #board{visibility:hidden}
 body:has(.over) #toast{bottom:92px}
 .over .low{display:none}
 .pick{display:none;top:50%;transform:translateY(-50%);flex-direction:column;align-items:center;gap:3cqh;font-size:min(15cqh,12cqw);line-height:1.05;pointer-events:none}
@@ -226,6 +228,7 @@ body:has(.over) #toast{bottom:92px}
   <div id="tinfo"><div id="tsign"></div><div><div id="tmsg">Cargando la cámara</div><small id="tsize"></small><small id="tlast"></small></div><button class="btn" id="tback">Volver</button></div>
 </div>
 <dialog id="ask"><h2>¿Cortar el partido?</h2><button class="btn main" id="finish">Terminar y guardar</button><button class="btn" id="yes">Empezar de cero sin guardar</button><button class="btn" id="no">Seguir jugando</button></dialog>
+<div id="closed" role="alert">Partido terminado remotamente</div>
 <dialog id="killbox" class="box"><h2 id="killh"></h2><p id="killp"></p><button class="btn main" id="killyes">Terminar partido</button><button class="btn" id="killno">Cerrar</button></dialog>
 <dialog id="sharebox"><h2>Mostrar en otro teléfono</h2><p>Escaneá esto con la cámara del otro teléfono, o escribí el código en la app.</p><div id="qr"></div><div id="mycode"></div><button class="btn main" id="sclose">Listo</button><button class="btn" id="send">Enviar el enlace</button><button class="btn" id="unshare">Dejar de compartir</button></dialog>
 <div id="toast" role="status"></div>

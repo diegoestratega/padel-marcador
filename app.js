@@ -67,11 +67,16 @@ function render() {
   $('board').classList.toggle('golden', s.golden && !s.over);
   $('banner').textContent = s.waiting ? '¿Quién saca?' : s.over ? result(s.lead, nm) : s.change ? 'Cambio de lado' : s.tb ? 'Tie-break' : '';
   $('board').classList.toggle('over', s.over);
-  $('board').classList.toggle('locked', s.locked);
+  closed(s.locked && !dev);
   setScreen(s, nm);
   if (!remote) { store.set('log', log); share(); }
 }
 
+// Terminado a distancia: queda solo el aviso, sin marcador ni cámara (el dueño sigue viendo el resultado)
+function closed(on) {
+  document.body.classList.toggle('closed', on);
+  if (on && !remote) stopCamera();
+}
 let toastT;
 function toast(txt, ms = 2500) {
   $('toast').textContent = txt; $('toast').classList.add('on');
@@ -93,7 +98,7 @@ function point(t) {
   if (state.over) saveMatch();
 }
 function undo() {
-  if (state.locked) return toast('El partido terminó. Empezá uno nuevo');
+  if (state.locked) return;
   if (state.ended) { // se había cortado por tiempo: el partido sigue
     store.set('hist', store.get('hist', []).slice(1));
     log.pop(); render(); return toast('El partido sigue');
@@ -154,10 +159,13 @@ async function loadDetector() {
   });
   try { return await make('GPU'); } catch { return await make('CPU'); }
 }
+const isClosed = () => mode === 'board' && state.locked;
+function stopCamera() { stream?.getTracks().forEach(t => t.stop()); stream = null; }
 async function openCamera() {
   if (stream && stream.getVideoTracks()[0].readyState === 'live') return true;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 15 } } });
+    if (isClosed()) { stopCamera(); return false; }
     video.srcObject = stream; await video.play(); return true;
   } catch { camStatus('Sin cámara', true); toast('Sin cámara: tocá la pantalla para sumar', 6000); return false; }
 }
@@ -170,7 +178,7 @@ async function startCamera() {
 let looping = false;
 function loop() { if (!looping) { looping = true; tick(); } }
 function tick() {
-  if (mode === 'setup' || !detector) { looping = false; return; }
+  if (mode === 'setup' || isClosed() || !detector) { looping = false; return; }
   requestAnimationFrame(tick);
   const now = performance.now();
   if (now - lastRun < 66 || video.readyState < 2 || document.hidden) return;
@@ -207,12 +215,11 @@ const sender = new Sender(ok => { if (mode === 'board' && cfg.share) toast(ok ? 
   // Orden del dueño de terminar este partido: es definitiva, no se puede deshacer
   if (!reply.end || mode !== 'board' || sent.id !== store.get('match', '') || state.locked) return;
   const saved = state.over;
-  $('ask').close();
+  $('ask').close(); $('sharebox').close();
   if (state.waiting) log = [6];
   log.push(8); render();
   if (saved) return;
   if (log.some(x => x < 2)) saveMatch();
-  toast('El partido se terminó a distancia', 8000);
 });
 function myKey() {
   let k = store.get('key', '');
@@ -317,12 +324,12 @@ async function keepAwake() {
 }
 setInterval(keepAwake, 15000); // si el teléfono suelta el bloqueo, se vuelve a pedir
 function full() { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); }
-document.addEventListener('visibilitychange', () => { if (document.hidden || mode === 'setup') return; keepAwake(); if (mode !== 'view') openCamera(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden || mode === 'setup') return; keepAwake(); if (mode !== 'view' && !isClosed()) openCamera(); });
 
 /* ---------- pantallas ---------- */
 function show(m) {
   mode = m; document.body.dataset.mode = m; holder.reset();
-  if (m === 'setup') { $('ask').close(); $('killbox').close(); document.body.classList.remove('dev'); if (dev) { dev = null; history.replaceState(null, '', './'); } sender.stop(); viewer?.stop(); viewer = null; remote = null; stream?.getTracks().forEach(t => t.stop()); stream = null; lock?.release?.(); lock = null; fillSetup(); return; }
+  if (m === 'setup') { $('ask').close(); $('killbox').close(); document.body.classList.remove('dev'); if (dev) { dev = null; history.replaceState(null, '', './'); } sender.stop(); viewer?.stop(); viewer = null; remote = null; closed(false); stopCamera(); lock?.release?.(); lock = null; fillSetup(); return; }
   if (m === 'view') { $('vstat').textContent = 'Conectando'; $('vstat').dataset.st = 'wait'; full(); keepAwake(); render(); return; }
   $(m === 'test' ? 'testbox' : 'cam').prepend(video);
   ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume();
