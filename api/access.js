@@ -22,7 +22,7 @@ export async function POST(request) {
   try { b = JSON.parse(raw); } catch { return json({ error: 'json' }, 400); }
   if (!b || !/^[0-9a-f]{32}$/.test(b.key) || !(b.name === undefined || (typeof b.name === 'string' && b.name.length <= 20))) return json({ error: 'data' }, 400);
   const me = await phoneState(b.key, b.pass), code = phoneCode(me.id);
-  if (me.state === 'ok') return json({ state: 'ok', name: me.name, pass: passFor(me.id) });
+  if (me.state === 'ok') return json({ state: 'ok', name: me.name, code, pass: passFor(me.id) });
   const name = (b.name || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
   if (me.state === 'no' || me.state === 'error' || !name) return json({ state: me.state, code, mailed: !!me.ask?.mailed });
 

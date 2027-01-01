@@ -2,7 +2,7 @@
 // Si el email falla, el partido sigue igual y el aviso queda anotado para mandarlo después con el motivo.
 import { getCache } from '@vercel/functions';
 import { codeFor } from '../code.js';
-import { devToken, phoneToken, sameSite } from './_token.js';
+import { devToken, phoneToken, phoneCode, sameSite } from './_token.js';
 import { phoneState } from './_phones.js';
 import { mailOwner, queueLate, pairs, miami, esc, button, page } from './_mail.js';
 
@@ -28,7 +28,7 @@ export async function POST(request) {
   const now = Date.now(), at = b.at > now - DAY * 1000 && b.at <= now ? b.at : now;
   const when = miami(at, { weekday: 'long', day: 'numeric', month: 'long' });
   const site = `https://${request.headers.get('host')}`, token = devToken(code, b.id), link = token ? `${site}/?ver=${code}#dev=${token}` : '';
-  const owner = phone.name || 'sin nombre', manage = `${site}/telefonos.html#t=${phoneToken(phone.id)}&p=${phone.id}`;
+  const owner = `${phone.name || 'sin nombre'} (código ${phoneCode(phone.id)})`, manage = `${site}/telefonos.html#t=${phoneToken(phone.id)}&p=${phone.id}`;
   const text = `Empezó un partido nuevo.\n\n${us}\nvs\n${them}\n\n${when} (hora de Miami)\nTeléfono: ${owner}`
     + (link ? `\n\nVer el marcador en vivo y, si hace falta, terminar el partido a distancia:\n${link}\n\nEl enlace es privado: quien lo tenga puede terminar este partido.\n\nVer o bloquear el teléfono de ${owner}:\n${manage}` : '');
   const html = page(`<p>Empezó un partido nuevo.</p><p style="font-size:20px"><b>${esc(us)}</b><br>vs<br><b>${esc(them)}</b></p><p>${when} (hora de Miami)<br>Teléfono: <b>${esc(owner)}</b></p>`

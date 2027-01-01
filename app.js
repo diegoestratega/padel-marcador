@@ -305,6 +305,7 @@ const ATXT = {
 function showAccess() {
   const s = access.state, ok = s === 'ok';
   document.body.classList.toggle('noaccess', !ok);
+  $('mine').textContent = ok && access.code ? `Este teléfono: ${access.name} · código ${access.code}` : '';
   if (ok) return;
   $('atxt').textContent = ATXT[s];
   $('acode').hidden = s !== 'pending'; $('acode').textContent = s === 'pending' ? (access.mailed ? 'Tu código: ' : 'El email no salió. Mandale este código a quien administra la app: ') + access.code : '';
