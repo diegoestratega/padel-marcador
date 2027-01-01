@@ -1,7 +1,7 @@
 // Guarda por unas horas el último marcador de cada teléfono principal, para mostrarlo en otro.
 import { getCache, waitUntil } from '@vercel/functions';
 import { codeFor, cleanCode } from '../code.js';
-import { isDev } from './_token.js';
+import { isDev, phoneId } from './_token.js';
 import { flushLate } from './_mail.js';
 import { phoneState } from './_phones.js';
 
@@ -16,7 +16,7 @@ export async function GET(request) {
   const token = request.headers.get('x-dev'), dev = !!s && isDev(token, code, s.id);
   // Sin compartir, solo lo ve el dueño con el enlace de ese partido
   if (!s || (!s.pub && !dev)) return json({ error: s && token ? 'gone' : 'empty' }, s && token ? 410 : 404);
-  const { id, pub, ...score } = s;
+  const { id, pub, phone, ...score } = s;
   return json({ ...score, age: Math.max(0, Date.now() - s.at), ...(dev ? { dev: true, id } : {}) });
 }
 
@@ -38,7 +38,10 @@ export async function POST(request) {
     const { state } = await phoneState(b.key, b.pass);
     if (state !== 'ok') return json({ error: 'phone', state }, state === 'error' ? 503 : 403);
   }
-  await cache.set('score:' + code, { id, pub: pub !== false, log, names, players, first, deuce, third, sides, at: Date.now() }, { ttl: TTL });
+  // De qué teléfono es, para la lista de partidos en juego del dueño
+  const phone = phoneId(b.key);
+  if (!before || before.id !== id || !before.phone) await cache.set('live:' + phone, code, { ttl: 2 * TTL });
+  await cache.set('score:' + code, { id, phone, pub: pub !== false, log, names, players, first, deuce, third, sides, at: Date.now() }, { ttl: TTL });
   waitUntil(flushLate().catch(e => console.error(e))); // avisos por email que no salieron
   const end = id ? await cache.get('end:' + code) : null; // orden de terminar a distancia
   return json({ ok: true, ...(end && end.id === id ? { end: end.at } : {}) });

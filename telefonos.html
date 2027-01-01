@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<title>Teléfonos del marcador</title>
+<title>Partidos y teléfonos</title>
 <style>
 @font-face{font-family:Barlow;src:url(lib/font.woff2) format("woff2");font-weight:700;font-display:swap}
 :root{--net:#0A0F14;--line:#fff;--ball:#D9F23B;--soft:#B4C0CB;--card:#1A232C;--edge:#4A5A68}
@@ -24,11 +24,16 @@ button{font:inherit;min-height:50px;flex:1;border-radius:10px;border:2px solid v
 button.main{background:var(--ball);border-color:var(--ball);color:var(--net)}
 button.sure{background:#FF5A4F;border-color:#FF5A4F;color:var(--net)}
 button:disabled{opacity:.5}
+.score{font-size:30px;line-height:1.1;margin-top:8px;color:var(--ball)}
+.off{color:#FFB020}
+a{color:inherit}
+a.go{flex:1;display:grid;place-content:center;min-height:50px;border-radius:10px;background:var(--ball);color:var(--net);text-decoration:none;padding:8px 14px;text-align:center}
+#all{margin-top:30px}
 button:focus-visible{outline:3px solid var(--line);outline-offset:3px}
 </style>
 </head>
 <body>
-<main><h1>Teléfonos del marcador</h1><p id="msg" role="status">Cargando</p><div id="lists"></div></main>
+<main><h1>Partidos y teléfonos</h1><p id="msg" role="status">Cargando</p><section id="live"></section><div id="lists"></div><p id="all" hidden><a href="">Ver todos los partidos y teléfonos</a></p></main>
 <script type="module" src="telefonos.js"></script>
 </body>
 </html>

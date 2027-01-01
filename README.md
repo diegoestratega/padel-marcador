@@ -65,3 +65,5 @@ Si falla el email de partido nuevo, el partido empieza igual y el aviso se manda
 ## Permiso por teléfono
 
 Solo un teléfono aprobado por el dueño puede empezar partidos. La pantalla espejo no necesita permiso. El pedido sale con un nombre y un código de 4 números (`api/access.js`); el dueño recibe un email y decide en `telefonos.html` (`api/phones.js`). La lista está en un archivo privado de Vercel Blob (`phones.json`, variable `BLOB_READ_WRITE_TOKEN`). `GET /api/access` contesta `ok` si la lista se puede leer.
+
+`telefonos.html` muestra también los partidos en juego de los teléfonos aprobados, con su puntaje y un enlace para verlos o terminarlos.

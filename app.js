@@ -12,8 +12,9 @@ const cfg = { players: ['', '', '', ''], start: 'cancha', deuce: 'uno', third: '
 let log = store.get('log', []), state = compute(log, cfg), mode = 'setup';
 let remote = null; // marcador que llega de otro teléfono: { log, cfg, names }
 const players = () => remote ? remote.players : cfg.players; // jugadores 1 a 4; 1 y 3 juegan juntos, 2 y 4 también
-const names = () => remote ? remote.names : [0, 1].map(t => {
-  const [a, b] = [cfg.players[t], cfg.players[t + 2]];
+const names = () => remote ? remote.names : pairNames(cfg.players);
+const pairNames = p => [0, 1].map(t => {
+  const [a, b] = [p[t], p[t + 2]];
   return a && b ? `${a} ${/^h?i(?![ae])/i.test(b) ? 'e' : 'y'} ${b}` : a || b || ['Nosotros', 'Ellos'][t];
 });
 
@@ -69,7 +70,7 @@ function render() {
   $('board').classList.toggle('over', s.over);
   closed(s.locked);
   setScreen(s, nm);
-  if (!remote) { store.set('log', log); share(); }
+  if (!remote) { store.set('log', log); store.set('game', { players: cfg.players, deuce: cfg.deuce, third: cfg.third, sides: cfg.sides }); share(); }
 }
 
 // Terminado a distancia: en todos los teléfonos queda el aviso con el resultado de ese momento, sin botones ni cámara
@@ -100,7 +101,7 @@ function flash(t) {
 // Partido nuevo: si el saque se decide en la cancha, arranca en "¿Quién saca?"
 // Solo arranca si el servidor confirma que lo recibió
 let starting = false;
-async function begin() {
+async function begin(keep) {
   if (starting) return;
   starting = true;
   $('ask').close();
@@ -112,6 +113,7 @@ async function begin() {
   if (ok === 'phone') { $('toast').classList.remove('on'); access = { state: 'none' }; if (mode !== 'setup') show('setup'); return askAccess(); }
   if (ok !== 'ok') return toast('Sin conexión, necesitás internet', 6000, true);
   $('toast').classList.remove('on');
+  if (keep === true) { const g = pending(); if (g) saveMatch(compute([...log, 4], g.cfg), g.names, { u: true }); }
   store.set('match', id); store.set('link', { id, ms: 0 });
   log = first; lastOk = performance.now();
   if (mode === 'board') { holder.reset(); render(); checkLink(); } else show('board');
@@ -144,9 +146,22 @@ function finish() {
   if (!log.some(x => x < 2)) return toast('Todavía no hay puntos');
   log.push(4); render(); saveMatch();
 }
-function saveMatch() {
+// Partido con puntos que quedó sin terminar, con los nombres y las reglas con que se estaba jugando
+// (en la pantalla de inicio pueden haber puesto ya los del siguiente)
+function pending() {
+  const c = { ...cfg, ...store.get('game', {}) }, s = compute(log, c);
+  return !s.over && log.some(x => x < 2) ? { cfg: c, names: pairNames(c.players), score: s } : null;
+}
+function askBegin() {
+  const g = pending();
+  if (!g) return begin();
+  const s = g.score, sets = [...s.sets.map(x => x.g), ...(s.sup ? [] : [s.games])].map(x => x.join('-')).join('  ');
+  $('opens').textContent = `${g.names[0]} vs ${g.names[1]} · ${sets}${s.pts[0] + s.pts[1] ? ` · ${s.label.join('-')}` : ''}`;
+  $('openbox').showModal();
+}
+function saveMatch(s = state, n = names(), more) {
   const h = store.get('hist', []);
-  h.unshift({ d: Date.now(), n: names(), w: state.lead, t: state.ended, r: state.locked, s: setScores(state).map(g => g.join('-')).join('  ') || '0-0' });
+  h.unshift({ d: Date.now(), n, w: s.lead, t: s.ended, r: s.locked, ...more, s: setScores(s).map(g => g.join('-')).join('  ') || '0-0' });
   store.set('hist', h.slice(0, 50));
 }
 // Cambia el orden dentro de la pareja que saca (1 por 3, o 2 por 4)
@@ -441,7 +456,7 @@ function fillSetup() {
   $('hist').innerHTML = '';
   for (const h of store.get('hist', []).slice(0, 10)) {
     const li = document.createElement('li'), txt = document.createElement('span'), x = document.createElement('button');
-    txt.textContent = `${new Date(h.d).toLocaleDateString('es', { day: 'numeric', month: 'short' })} · ${h.r ? result(h.w, h.n).replace('Ganaron', 'Iban ganando').replace('Ganó', 'Iba ganando') : result(h.w, h.n)} · ${h.s}${h.r ? ' (terminado a distancia)' : h.t ? ' (por tiempo)' : ''}`;
+    txt.textContent = `${new Date(h.d).toLocaleDateString('es', { day: 'numeric', month: 'short' })} · ${h.r || h.u ? result(h.w, h.n).replace('Ganaron', 'Iban ganando').replace('Ganó', 'Iba ganando') : result(h.w, h.n)} · ${h.s}${h.u ? ' (sin terminar)' : h.r ? ' (terminado a distancia)' : h.t ? ' (por tiempo)' : ''}`;
     x.className = 'del'; x.textContent = '×'; x.setAttribute('aria-label', 'Borrar este partido');
     x.onclick = () => { // el primer toque pregunta, el segundo borra
       if (x.classList.contains('sure')) { store.set('hist', store.get('hist', []).filter(m => m.d !== h.d)); fillSetup(); return; }
@@ -459,7 +474,11 @@ $('form').addEventListener('change', () => {
   store.set('cfg', cfg); fillSetup();
 });
 $('form').addEventListener('submit', e => e.preventDefault());
-$('go').onclick = $('again').onclick = $('yes').onclick = begin;
+$('go').onclick = askBegin; $('again').onclick = $('yes').onclick = () => begin();
+$('openno').onclick = () => $('openbox').close();
+$('opengo').onclick = () => { $('openbox').close(); Object.assign(cfg, store.get('game', {})); store.set('cfg', cfg); show('board'); };
+$('opensave').onclick = () => { $('openbox').close(); begin(true); };
+$('opendel').onclick = () => { $('openbox').close(); begin(); };
 $('nomenu').onclick = () => show('setup');
 $('aform').onsubmit = e => { e.preventDefault(); const n = $('aname').value.trim().replace(/\s+/g, ' ').slice(0, 20); n ? askAccess(n) : $('aname').focus(); };
 $('resume').onclick = () => show('board');
