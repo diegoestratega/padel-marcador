@@ -98,7 +98,8 @@ async function begin() {
   const slow = setTimeout(() => toast('Conectando…', 20000), 600);
   const ok = await reached(packet(id, first));
   clearTimeout(slow); starting = false;
-  if (!ok) return toast('Sin conexión, necesitás internet', 6000, true);
+  if (ok === 'phone') { $('toast').classList.remove('on'); access = { state: 'none' }; if (mode !== 'setup') show('setup'); return askAccess(); }
+  if (ok !== 'ok') return toast('Sin conexión, necesitás internet', 6000, true);
   $('toast').classList.remove('on');
   store.set('match', id); store.set('link', { id, ms: 0 });
   log = first; lastOk = performance.now();
@@ -246,7 +247,7 @@ function share() {
   if (!id) store.set('match', id = randomId());
   sender.send(packet(id, log));
 }
-const packet = (id, l) => ({ key: myKey(), id, pub: !!cfg.share, log: l.join(''), names: names(), players: cfg.players, first: 0, deuce: cfg.deuce, third: cfg.third, sides: cfg.sides });
+const packet = (id, l) => ({ key: myKey(), pass: access.pass, id, pub: !!cfg.share, log: l.join(''), names: names(), players: cfg.players, first: 0, deuce: cfg.deuce, third: cfg.third, sides: cfg.sides });
 setInterval(share, 10000);
 
 /* ---------- internet obligatorio al principio ---------- */
@@ -274,13 +275,51 @@ function checkLink() {
 }
 setInterval(checkLink, 1000);
 
+/* ---------- permiso para llevar el marcador ---------- */
+// El dueño aprueba cada teléfono una vez. Acá se guarda la última respuesta; la que vale es la del servidor.
+let access = store.get('access', { state: '' }), asking = false; // state: ok, pending, none, no, off
+async function askAccess(name) {
+  if (asking) return;
+  asking = true;
+  if (name) $('apide').disabled = true;
+  try {
+    const r = await fetch('./api/access', { method: 'POST', body: JSON.stringify({ key: myKey(), pass: access.pass, name }), signal: AbortSignal.timeout(15000) });
+    const d = r.ok ? await r.json() : { state: 'error' };
+    if (d.state !== 'error') { const was = access.state; access = d; store.set('access', d); if (d.state === 'ok' && was && was !== 'ok') toast('Listo, ya podés empezar partidos', 5000); }
+    else if (access.state !== 'ok') access = { ...access, state: access.state || 'off' };
+    if (d.state === 'error' && name) toast('No se pudo enviar el pedido. Probá de nuevo', 5000, true);
+  } catch {
+    if (!access.state) access.state = 'off';
+    if (name) toast('Sin conexión, necesitás internet', 6000, true);
+  }
+  asking = false; $('apide').disabled = false;
+  showAccess();
+}
+const ATXT = {
+  '': 'Comprobando el permiso de este teléfono',
+  none: 'Para llevar el marcador, este teléfono necesita permiso. Escribí tu nombre y pedilo.',
+  pending: 'Pedido enviado. Cuando lo aprueben, esta pantalla se habilita sola.',
+  no: 'Este teléfono no tiene permiso para llevar el marcador.',
+  off: 'Conectate a internet para pedir permiso.'
+};
+function showAccess() {
+  const s = access.state, ok = s === 'ok';
+  document.body.classList.toggle('noaccess', !ok);
+  if (ok) return;
+  $('atxt').textContent = ATXT[s];
+  $('acode').hidden = s !== 'pending'; $('acode').textContent = s === 'pending' ? (access.mailed ? 'Tu código: ' : 'El email no salió. Mandale este código a quien administra la app: ') + access.code : '';
+  $('aform').hidden = s !== 'none';
+}
+// Mientras espera, pregunta cada 10 segundos si ya lo aprobaron
+setInterval(() => { if (mode === 'setup' && !document.hidden && (access.state === 'pending' || access.state === 'off')) askAccess(); }, 10000);
+
 /* ---------- aviso por email de partido nuevo ---------- */
 // Un aviso por partido. Si no hay internet queda pendiente y se manda después.
 function announce() {
   const id = store.get('match', '');
   if (!id || store.get('told', '') === id) return;
   store.set('told', id);
-  store.set('mail', [...store.get('mail', []), { id, at: Date.now(), players: cfg.players, key: myKey() }].slice(-5));
+  store.set('mail', [...store.get('mail', []), { id, at: Date.now(), players: cfg.players, key: myKey(), pass: access.pass }].slice(-5));
   sendMail(); share();
 }
 let mailing = false;
@@ -408,6 +447,7 @@ $('form').addEventListener('change', () => {
 $('form').addEventListener('submit', e => e.preventDefault());
 $('go').onclick = $('again').onclick = $('yes').onclick = begin;
 $('nomenu').onclick = () => show('setup');
+$('aform').onsubmit = e => { e.preventDefault(); const n = $('aname').value.trim().replace(/\s+/g, ' ').slice(0, 20); n ? askAccess(n) : $('aname').focus(); };
 $('resume').onclick = () => show('board');
 $('test').onclick = () => show('test');
 $('tback').onclick = $('menu').onclick = () => show('setup');
@@ -430,6 +470,7 @@ addEventListener('keydown', e => {
   if (f) { e.preventDefault(); ACT[f](); }
 });
 show('setup');
+showAccess(); askAccess();
 sendMail();
 const ver = new URLSearchParams(location.search).get('ver');
 const devKey = location.hash.match(/^#dev=([0-9a-f]{32})$/)?.[1];

@@ -52,8 +52,8 @@ export async function flushLate() {
   const day = { weekday: 'long', day: 'numeric', month: 'long' };
   const rows = list.map(m => ({ ...m, vs: `${m.us} vs ${m.them}`, start: miami(m.at, day), fail: miami(m.failed, day) }));
   const intro = 'El partido empezó igual, pero el email no salió en su momento. Las horas son de Miami.';
-  const text = `${title}.\n${intro}\n\n` + rows.map(m => `${m.vs}\nEmpezó: ${m.start}\nFalló el aviso: ${m.fail}\nMotivo: ${m.detail}${m.link ? `\nVer o terminar, si sigue en curso: ${m.link}` : ''}`).join('\n\n');
-  const html = page(`<p style="font-size:20px"><b>${title}</b></p><p>${intro}</p>` + rows.map(m => `<p><b>${esc(m.vs)}</b><br>Empezó: ${m.start}<br>Falló el aviso: ${m.fail}<br>Motivo: ${esc(m.detail)}</p>${m.link ? button(m.link, 'Ver o terminar, si sigue en curso') : ''}`).join(''));
+  const text = `${title}.\n${intro}\n\n` + rows.map(m => `${m.vs}\nTeléfono: ${m.owner || 'sin nombre'}\nEmpezó: ${m.start}\nFalló el aviso: ${m.fail}\nMotivo: ${m.detail}${m.link ? `\nVer o terminar, si sigue en curso: ${m.link}` : ''}`).join('\n\n');
+  const html = page(`<p style="font-size:20px"><b>${title}</b></p><p>${intro}</p>` + rows.map(m => `<p><b>${esc(m.vs)}</b><br>Teléfono: ${esc(m.owner || 'sin nombre')}<br>Empezó: ${m.start}<br>Falló el aviso: ${m.fail}<br>Motivo: ${esc(m.detail)}</p>${m.link ? button(m.link, 'Ver o terminar, si sigue en curso') : ''}`).join(''));
   if (await mailOwner(title, text, html, MAX_PER_DAY + EXTRA)) return; // se reintenta en 5 minutos
   const ids = new Set(list.map(m => m.id));
   await cache.set('late', ((await cache.get('late')) || []).filter(m => !ids.has(m.id)), { ttl: LATE_TTL });

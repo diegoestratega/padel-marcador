@@ -61,3 +61,7 @@ La imagen de la cámara se procesa en el teléfono: no se graba ni se envía. Al
 Un partido nuevo solo empieza si el servidor confirma que lo recibió. Durante los primeros 15 minutos conectados, con más de 1 minuto sin respuesta el marcador queda en pausa y sigue solo cuando vuelve la conexión. Después se puede jugar sin internet. Los tiempos están en `app.js` (`NEED` y `GRACE`).
 
 Si falla el email de partido nuevo, el partido empieza igual y el aviso se manda después con el motivo (`api/_mail.js`). `api/late.js` lo reintenta además una vez por día.
+
+## Permiso por teléfono
+
+Solo un teléfono aprobado por el dueño puede empezar partidos. La pantalla espejo no necesita permiso. El pedido sale con un nombre y un código de 4 números (`api/access.js`); el dueño recibe un email y decide en `telefonos.html` (`api/phones.js`). La lista está en un archivo privado de Vercel Blob (`phones.json`, variable `BLOB_READ_WRITE_TOKEN`). `GET /api/access` contesta `ok` si la lista se puede leer.

@@ -2,13 +2,17 @@
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const call = (url, opt) => fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(8000), ...opt });
 
-// Una sola vez: dice si el servidor recibió el partido
+// Una sola vez: 'ok' si el servidor recibió el partido, 'phone' si este teléfono no tiene permiso, 'off' si no contestó
 export async function reached(data) {
   for (let i = 0; i < 2; i++) {
-    try { if ((await call('./api/score', { method: 'POST', body: JSON.stringify(data) })).ok) return true; } catch {}
+    try {
+      const r = await call('./api/score', { method: 'POST', body: JSON.stringify(data) });
+      if (r.ok) return 'ok';
+      if (r.status === 403) return 'phone';
+    } catch {}
     if (!i) await wait(1000);
   }
-  return false;
+  return 'off';
 }
 
 // Envía siempre lo último; si falla, reintenta hasta lograrlo

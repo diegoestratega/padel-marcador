@@ -64,6 +64,14 @@ body[data-mode=setup] :is(#board,#testbox),body:is([data-mode=board],[data-mode=
 #toast.bad{background:#FF5A4F;color:var(--net);font-size:26px;padding:16px 22px}
 #again{display:none;position:fixed;left:25%;bottom:14px;transform:translateX(-50%)}
 .over #again{display:block}
+#access{display:none;margin:0 0 20px;padding:18px;border-radius:14px;background:#1A232C}
+.noaccess #access{display:block}
+.noaccess #go,.noaccess #test,.noaccess #share,.noaccess #form{display:none}
+#access #atxt,#access #acode{margin:0;color:var(--line);font-size:22px;line-height:1.25}
+#access #acode{margin-top:10px;font-size:26px}
+#aform{margin-top:14px}
+#aform label{display:block;margin-bottom:6px}
+#aform input{width:100%;min-height:50px;background:var(--net);border:1px solid #51606E;border-radius:8px;padding:6px 12px;margin-bottom:12px;color:var(--line);font:inherit}
 #closed,#nolink{display:none;position:fixed;inset:0;z-index:9;background:var(--net);color:var(--line);place-content:center;text-align:center;padding:24px;font-size:clamp(44px,13vmin,120px);line-height:1.05;font-weight:700;text-wrap:balance}
 .closed #closed,.nolink #nolink{display:grid}
 #nolink p{font-size:24px;line-height:1.3;color:#B4C0CB;margin:18px 0 26px}
@@ -178,6 +186,8 @@ body:has(.over) #toast{bottom:92px}
     <li><span>☝🏻</span>Punto nosotros</li><li><span>✌🏻</span>Punto ellos</li>
     <li><span>✋🏻</span>Borrar último</li><li><span>👎🏻</span>Cambiar sacador</li>
   </ul>
+  <section id="access" role="status"><p id="atxt"></p><p id="acode" hidden></p>
+    <form id="aform"><label for="aname">Tu nombre</label><input type="text" id="aname" maxlength="20" placeholder="Nombre" autocomplete="off" autocapitalize="words"><button class="btn main" id="apide">Pedir permiso</button></form></section>
   <button class="btn main" id="resume" hidden></button>
   <button class="btn main" id="go">Empezar partido</button>
   <button class="btn" id="test">Probar las señas</button>

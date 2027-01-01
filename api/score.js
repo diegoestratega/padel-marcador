@@ -3,6 +3,7 @@ import { getCache, waitUntil } from '@vercel/functions';
 import { codeFor, cleanCode } from '../code.js';
 import { isDev } from './_token.js';
 import { flushLate } from './_mail.js';
+import { phoneState } from './_phones.js';
 
 const TTL = 6 * 3600;
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -31,6 +32,12 @@ export async function POST(request) {
   if (!ok || !(b.id === undefined || /^[0-9a-f]{32}$/.test(b.id))) return json({ error: 'data' }, 400);
   const { log, names, players, first, deuce, third, sides, id = '', pub = true } = b;
   const code = await codeFor(b.key), cache = getCache();
+  // Un partido nuevo solo lo abre un teléfono aprobado. El que ya está en curso sigue.
+  const before = id ? await cache.get('score:' + code) : null;
+  if (!before || before.id !== id) {
+    const { state } = await phoneState(b.key, b.pass);
+    if (state !== 'ok') return json({ error: 'phone', state }, state === 'error' ? 503 : 403);
+  }
   await cache.set('score:' + code, { id, pub: pub !== false, log, names, players, first, deuce, third, sides, at: Date.now() }, { ttl: TTL });
   waitUntil(flushLate().catch(e => console.error(e))); // avisos por email que no salieron
   const end = id ? await cache.get('end:' + code) : null; // orden de terminar a distancia
