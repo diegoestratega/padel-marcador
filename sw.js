@@ -7,7 +7,12 @@ self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promi
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/')) return;
-  const net = () => fetch(e.request).then(r => { if (r.ok) { const c = r.clone(); caches.open(V).then(x => x.put(e.request, c)); } return r; });
   const mem = () => caches.match(e.request, { ignoreSearch: true });
+  // Si el servidor contesta con un error (por ejemplo, la cuenta en pausa), vale la copia guardada
+  const net = () => fetch(e.request).then(async r => {
+    if (!r.ok) return (await mem()) || r;
+    const c = r.clone(); caches.open(V).then(x => x.put(e.request, c));
+    return r;
+  });
   e.respondWith(u.pathname.includes('/lib/') ? mem().then(r => r || net()) : net().catch(mem));
 });

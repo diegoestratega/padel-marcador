@@ -55,3 +55,9 @@ La imagen de la cámara se procesa en el teléfono: no se graba ni se envía. Al
 ## Aviso por email
 
 `api/start.js` manda un email cada vez que empieza un partido, con un enlace privado para ver ese marcador en vivo y terminarlo a distancia (`api/end.js`). La orden le llega al teléfono de la cancha en unos 10 segundos, si tiene la app abierta y con internet, borra el puntaje sin guardarlo en el historial y no se puede deshacer. Si no responde en 25 segundos, el dueño ve el fallo en pantalla y recibe un email; la orden queda pendiente 6 horas. Necesita en Vercel las variables `AGENTMAIL_API_KEY`, `AGENTMAIL_INBOX` y `NOTIFY_TO`.
+
+## Internet obligatorio al principio
+
+Un partido nuevo solo empieza si el servidor confirma que lo recibió. Durante los primeros 15 minutos conectados, con más de 1 minuto sin respuesta el marcador queda en pausa y sigue solo cuando vuelve la conexión. Después se puede jugar sin internet. Los tiempos están en `app.js` (`NEED` y `GRACE`).
+
+Si falla el email de partido nuevo, el partido empieza igual y el aviso se manda después con el motivo (`api/_mail.js`). `api/late.js` lo reintenta además una vez por día.

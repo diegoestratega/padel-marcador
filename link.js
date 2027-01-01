@@ -2,6 +2,15 @@
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const call = (url, opt) => fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(8000), ...opt });
 
+// Una sola vez: dice si el servidor recibió el partido
+export async function reached(data) {
+  for (let i = 0; i < 2; i++) {
+    try { if ((await call('./api/score', { method: 'POST', body: JSON.stringify(data) })).ok) return true; } catch {}
+    if (!i) await wait(1000);
+  }
+  return false;
+}
+
 // Envía siempre lo último; si falla, reintenta hasta lograrlo
 export class Sender {
   constructor(onState, onReply) { this.onState = onState; this.onReply = onReply; this.next = null; this.busy = false; this.ok = true; }

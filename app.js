@@ -1,6 +1,6 @@
 import { compute } from './engine.js';
 import { Finder, Holder } from './signs.js';
-import { Sender, Viewer } from './link.js';
+import { Sender, Viewer, reached } from './link.js';
 import { codeFor, cleanCode } from './code.js';
 
 const $ = id => document.getElementById(id);
@@ -78,7 +78,8 @@ function closed(on) {
   if (on && !remote) stopCamera();
 }
 let toastT;
-function toast(txt, ms = 2500) {
+function toast(txt, ms = 2500, bad = false) {
+  $('toast').classList.toggle('bad', bad);
   $('toast').textContent = txt; $('toast').classList.add('on');
   clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), ms);
 }
@@ -86,9 +87,23 @@ function flash(t) {
   const e = $('t' + t); e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash');
 }
 // Partido nuevo: si el saque se decide en la cancha, arranca en "¿Quién saca?"
-function newMatch() {
-  store.set('match', randomId());
-  log = cfg.start === 'cancha' ? [] : [6 + +cfg.start];
+// Solo arranca si el servidor confirma que lo recibió
+let starting = false;
+async function begin() {
+  if (starting) return;
+  starting = true;
+  $('ask').close();
+  sound();
+  const id = randomId(), first = cfg.start === 'cancha' ? [] : [6 + +cfg.start];
+  const slow = setTimeout(() => toast('Conectando…', 20000), 600);
+  const ok = await reached(packet(id, first));
+  clearTimeout(slow); starting = false;
+  if (!ok) return toast('Sin conexión, necesitás internet', 6000, true);
+  $('toast').classList.remove('on');
+  store.set('match', id); store.set('link', { id, ms: 0 });
+  log = first; lastOk = performance.now();
+  if (mode === 'board') { holder.reset(); render(); checkLink(); } else show('board');
+  matchStarted();
 }
 function matchStarted() { if (!state.waiting && !state.over) announce(); }
 function point(t) {
@@ -134,6 +149,7 @@ const ACT = { one: () => point(0), two: () => point(1), five: undo, down: swapSi
 
 /* ---------- sonido ---------- */
 let ac;
+function sound() { ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); }
 function beep(n, hz) {
   if (!cfg.beep || !ac) return;
   ac.resume();
@@ -205,13 +221,14 @@ function onHand(h, k) {
     $('tmsg').textContent = h.sign ? 'La veo' : h.size ? (h.near ? 'Veo la mano, no la seña' : 'Muy lejos para este ajuste') : 'No veo ninguna mano';
     $('tsize').textContent = h.size ? 'Tamaño de la mano: ' + (h.size * 100).toFixed(1) : '';
     if (k.fire) { k.fire === 'down' ? beep(2, 620) : beep({ one: 1, two: 2, five: 3 }[k.fire]); $('tlast').textContent = 'Última seña aceptada: ' + EMO[k.fire]; }
-  } else if (k.fire && !$('ask').open && !state.ended && !(state.setEnd && k.fire === 'five')) ACT[k.fire]();
+  } else if (k.fire && !blocked && !starting && !$('ask').open && !state.ended && !(state.setEnd && k.fire === 'five')) ACT[k.fire]();
 }
 
 /* ---------- segundo teléfono ---------- */
 let viewer = null;
 const randomId = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
 const sender = new Sender(ok => { if (mode === 'board' && cfg.share) toast(ok ? 'El otro teléfono está al día' : 'Sin internet: el otro teléfono quedó atrasado', 4000); }, (reply, sent) => {
+  connected(sent.id);
   // Orden del dueño de terminar este partido: es definitiva, borra el puntaje y no lo guarda en el historial.
   // Si el partido ya había terminado en la cancha, queda como estaba.
   if (!reply.end || mode !== 'board' || sent.id !== store.get('match', '') || state.over) return;
@@ -227,9 +244,35 @@ function share() {
   if (mode !== 'board') return;
   let id = store.get('match', '');
   if (!id) store.set('match', id = randomId());
-  if (cfg.share || store.get('told', '') === id) sender.send({ key: myKey(), id, pub: !!cfg.share, log: log.join(''), names: names(), players: cfg.players, first: 0, deuce: cfg.deuce, third: cfg.third, sides: cfg.sides });
+  sender.send(packet(id, log));
 }
+const packet = (id, l) => ({ key: myKey(), id, pub: !!cfg.share, log: l.join(''), names: names(), players: cfg.players, first: 0, deuce: cfg.deuce, third: cfg.third, sides: cfg.sides });
 setInterval(share, 10000);
+
+/* ---------- internet obligatorio al principio ---------- */
+// Los primeros 15 minutos conectados hacen falta para que el dueño pueda terminar el partido a distancia.
+// Con más de 1 minuto sin respuesta del servidor el marcador queda en pausa y sigue solo cuando vuelve.
+const NEED = 15 * 60000, GRACE = 60000, BEAT = 25000; // BEAT: más separado que esto no cuenta como tiempo conectado
+let lastOk = -Infinity, blocked = false;
+const linkMs = () => { const l = store.get('link', null); return l && l.id === store.get('match', '') ? l.ms : 0; };
+function connected(id) {
+  const now = performance.now(), gap = now - lastOk;
+  lastOk = now;
+  // Cuenta desde que el servidor recibió el aviso de partido nuevo
+  if (gap <= BEAT && mode === 'board' && id === store.get('match', '') && store.get('told', '') === id && !store.get('mail', []).some(m => m.id === id) && !state.waiting && !state.over && linkMs() < NEED) store.set('link', { id, ms: linkMs() + gap });
+  checkLink();
+}
+// Al abrir la app o volver a ella hay unos segundos para reconectar, no un minuto entero
+function checkSoon() { lastOk = Math.max(lastOk, performance.now() - GRACE + 8000); checkLink(); }
+function checkLink() {
+  const off = mode === 'board' && !state.over && linkMs() < NEED && performance.now() - lastOk > GRACE;
+  if (off === blocked) return;
+  blocked = off;
+  document.body.classList.toggle('nolink', off);
+  holder.reset();
+  if (off) { $('ask').close(); $('sharebox').close(); }
+}
+setInterval(checkLink, 1000);
 
 /* ---------- aviso por email de partido nuevo ---------- */
 // Un aviso por partido. Si no hay internet queda pendiente y se manda después.
@@ -321,16 +364,16 @@ async function keepAwake() {
 }
 setInterval(keepAwake, 15000); // si el teléfono suelta el bloqueo, se vuelve a pedir
 function full() { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); }
-document.addEventListener('visibilitychange', () => { if (document.hidden || mode === 'setup') return; keepAwake(); if (mode !== 'view' && !isClosed()) openCamera(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden || mode === 'setup') return; keepAwake(); if (mode === 'board') { checkSoon(); share(); } if (mode !== 'view' && !isClosed()) openCamera(); });
 
 /* ---------- pantallas ---------- */
 function show(m) {
   mode = m; document.body.dataset.mode = m; holder.reset();
-  if (m === 'setup') { $('ask').close(); $('killbox').close(); document.body.classList.remove('dev'); if (dev) { dev = null; history.replaceState(null, '', './'); } sender.stop(); viewer?.stop(); viewer = null; remote = null; closed(false); stopCamera(); lock?.release?.(); lock = null; fillSetup(); return; }
+  if (m === 'setup') { $('ask').close(); $('killbox').close(); document.body.classList.remove('dev'); if (dev) { dev = null; history.replaceState(null, '', './'); } sender.stop(); viewer?.stop(); viewer = null; remote = null; closed(false); stopCamera(); lock?.release?.(); lock = null; checkLink(); fillSetup(); return; }
   if (m === 'view') { $('vstat').textContent = 'Conectando'; $('vstat').dataset.st = 'wait'; full(); keepAwake(); render(); return; }
   $(m === 'test' ? 'testbox' : 'cam').prepend(video);
-  ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume();
-  full(); keepAwake(); startCamera(); if (m === 'board') render();
+  sound();
+  full(); keepAwake(); startCamera(); if (m === 'board') { render(); checkSoon(); }
 }
 function fillSetup() {
   for (const k of ['start', 'deuce', 'third', 'sides', 'dist']) $(k).value = cfg[k];
@@ -363,7 +406,8 @@ $('form').addEventListener('change', () => {
   store.set('cfg', cfg); fillSetup();
 });
 $('form').addEventListener('submit', e => e.preventDefault());
-$('go').onclick = () => { newMatch(); show('board'); matchStarted(); };
+$('go').onclick = $('again').onclick = $('yes').onclick = begin;
+$('nomenu').onclick = () => show('setup');
 $('resume').onclick = () => show('board');
 $('test').onclick = () => show('test');
 $('tback').onclick = $('menu').onclick = () => show('setup');
@@ -379,10 +423,9 @@ $('seserve').onclick = () => { if (mode === 'board') swapServer(); };
 $('end').onclick = () => state.over ? toast('El partido ya terminó') : $('ask').showModal();
 $('no').onclick = () => $('ask').close();
 $('finish').onclick = () => { $('ask').close(); finish(); };
-$('again').onclick = $('yes').onclick = () => { $('ask').close(); newMatch(); holder.reset(); render(); matchStarted(); };
 [0, 1].forEach(t => $('t' + t).onclick = e => { full(); keepAwake(); if (mode === 'view') return; e.target.closest('[data-swap]') && state.server === t ? swapServer() : point(t); });
 addEventListener('keydown', e => {
-  if (mode !== 'board' || e.repeat || $('ask').open) return;
+  if (mode !== 'board' || blocked || starting || e.repeat || $('ask').open) return;
   const f = { ArrowLeft: 'one', PageUp: 'one', 1: 'one', ArrowRight: 'two', PageDown: 'two', 2: 'two', ArrowDown: 'five', Backspace: 'five', 5: 'five', ArrowUp: 'down' }[e.key];
   if (f) { e.preventDefault(); ACT[f](); }
 });

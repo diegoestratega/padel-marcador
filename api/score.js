@@ -1,7 +1,8 @@
 // Guarda por unas horas el último marcador de cada teléfono principal, para mostrarlo en otro.
-import { getCache } from '@vercel/functions';
+import { getCache, waitUntil } from '@vercel/functions';
 import { codeFor, cleanCode } from '../code.js';
 import { isDev } from './_token.js';
+import { flushLate } from './_mail.js';
 
 const TTL = 6 * 3600;
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -31,6 +32,7 @@ export async function POST(request) {
   const { log, names, players, first, deuce, third, sides, id = '', pub = true } = b;
   const code = await codeFor(b.key), cache = getCache();
   await cache.set('score:' + code, { id, pub: pub !== false, log, names, players, first, deuce, third, sides, at: Date.now() }, { ttl: TTL });
+  waitUntil(flushLate().catch(e => console.error(e))); // avisos por email que no salieron
   const end = id ? await cache.get('end:' + code) : null; // orden de terminar a distancia
   return json({ ok: true, ...(end && end.id === id ? { end: end.at } : {}) });
 }

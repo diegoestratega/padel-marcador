@@ -1,8 +1,9 @@
 // Avisa por email al dueño de la app cuando empieza un partido.
+// Si el email falla, el partido sigue igual y el aviso queda anotado para mandarlo después con el motivo.
 import { getCache } from '@vercel/functions';
 import { codeFor } from '../code.js';
 import { devToken, sameSite } from './_token.js';
-import { mailOwner, pairs, miami, esc, button, page } from './_mail.js';
+import { mailOwner, queueLate, pairs, miami, esc, button, page } from './_mail.js';
 
 const DAY = 86400;
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -34,7 +35,7 @@ export async function POST(request) {
   const html = page(`<p>Empezó un partido nuevo.</p><p style="font-size:20px"><b>${esc(us)}</b><br>vs<br><b>${esc(them)}</b></p><p>${when} (hora de Miami)</p>`
     + (link ? button(link, 'Ver marcador en vivo') + '<p style="color:#51606E;font-size:14px">Desde ahí también podés terminar el partido a distancia. El enlace es privado: quien lo tenga puede terminar este partido.</p>' : ''));
   const error = await mailOwner(`Pádel: ${us} vs ${them}`, text, html);
-  if (error) return json({ error }, { setup: 503, limit: 429, mail: 502 }[error]);
   await cache.set('mail:' + b.id, 1, { ttl: 2 * DAY });
-  return json({ ok: true });
+  if (error) await queueLate({ id: b.id, at, us, them, link }, error);
+  return json({ ok: true, ...(error ? { late: true } : {}) });
 }
