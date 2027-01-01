@@ -72,8 +72,19 @@ function render() {
   if (!remote) { store.set('log', log); share(); }
 }
 
-// Terminado a distancia: en todos los teléfonos queda solo el aviso, sin marcador ni cámara
+// Terminado a distancia: en todos los teléfonos queda el aviso con el resultado de ese momento, sin botones ni cámara
 function closed(on) {
+  if (on) {
+    const s = state, nm = names(), sets = setScores(s);
+    if (!sets.length) sets.push([0, 0]);
+    $('cres').replaceChildren(...[0, 1].map(t => {
+      const tr = document.createElement('tr'), th = document.createElement('th');
+      th.scope = 'row'; th.textContent = nm[t];
+      tr.append(th, ...sets.map(g => { const td = document.createElement('td'); td.textContent = g[t]; return td; }));
+      return tr;
+    }));
+    $('cpts').textContent = !s.sup && s.pts[0] + s.pts[1] ? `${s.tb ? 'Tie-break' : 'Game en juego'}: ${s.label[0]}-${s.label[1]}` : '';
+  }
   document.body.classList.toggle('closed', on);
   if (on && !remote) stopCamera();
 }
@@ -135,7 +146,7 @@ function finish() {
 }
 function saveMatch() {
   const h = store.get('hist', []);
-  h.unshift({ d: Date.now(), n: names(), w: state.lead, t: state.ended, s: setScores(state).map(g => g.join('-')).join('  ') || '0-0' });
+  h.unshift({ d: Date.now(), n: names(), w: state.lead, t: state.ended, r: state.locked, s: setScores(state).map(g => g.join('-')).join('  ') || '0-0' });
   store.set('hist', h.slice(0, 50));
 }
 // Cambia el orden dentro de la pareja que saca (1 por 3, o 2 por 4)
@@ -230,11 +241,13 @@ let viewer = null;
 const randomId = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
 const sender = new Sender(ok => { if (mode === 'board' && cfg.share) toast(ok ? 'El otro teléfono está al día' : 'Sin internet: el otro teléfono quedó atrasado', 4000); }, (reply, sent) => {
   connected(sent.id);
-  // Orden del dueño de terminar este partido: es definitiva, borra el puntaje y no lo guarda en el historial.
+  // Orden del dueño de terminar este partido: es definitiva y guarda el resultado de ese momento en el historial.
   // Si el partido ya había terminado en la cancha, queda como estaba.
   if (!reply.end || mode !== 'board' || sent.id !== store.get('match', '') || state.over) return;
   $('ask').close(); $('sharebox').close();
-  log = [6, 8]; render();
+  if (state.waiting) log = [6];
+  log.push(8); render();
+  if (log.some(x => x < 2)) saveMatch();
 });
 function myKey() {
   let k = store.get('key', '');
@@ -251,9 +264,9 @@ const packet = (id, l) => ({ key: myKey(), pass: access.pass, id, pub: !!cfg.sha
 setInterval(share, 10000);
 
 /* ---------- internet obligatorio al principio ---------- */
-// Los primeros 15 minutos conectados hacen falta para que el dueño pueda terminar el partido a distancia.
+// Los primeros 5 minutos conectados hacen falta para que el dueño pueda terminar el partido a distancia.
 // Con más de 1 minuto sin respuesta del servidor el marcador queda en pausa y sigue solo cuando vuelve.
-const NEED = 15 * 60000, GRACE = 60000, BEAT = 25000; // BEAT: más separado que esto no cuenta como tiempo conectado
+const NEED = 5 * 60000, GRACE = 60000, BEAT = 25000; // BEAT: más separado que esto no cuenta como tiempo conectado
 let lastOk = -Infinity, blocked = false;
 const linkMs = () => { const l = store.get('link', null); return l && l.id === store.get('match', '') ? l.ms : 0; };
 function connected(id) {
@@ -381,7 +394,7 @@ async function killMatch() {
 }
 function killText(title, text) { $('killh').textContent = title; $('killp').textContent = text; }
 function askKill() {
-  killText('¿Terminar este partido?', 'Se corta en el teléfono de la cancha y se borra el puntaje: no queda en el historial. No se puede deshacer.');
+  killText('¿Terminar este partido?', 'Se corta en el teléfono de la cancha con el resultado de ese momento, que queda en su historial. No se puede deshacer.');
   $('killyes').hidden = false; $('killyes').textContent = 'Terminar partido';
   $('killbox').showModal();
 }
@@ -428,7 +441,7 @@ function fillSetup() {
   $('hist').innerHTML = '';
   for (const h of store.get('hist', []).slice(0, 10)) {
     const li = document.createElement('li'), txt = document.createElement('span'), x = document.createElement('button');
-    txt.textContent = `${new Date(h.d).toLocaleDateString('es', { day: 'numeric', month: 'short' })} · ${result(h.w, h.n)} · ${h.s}${h.t ? ' (por tiempo)' : ''}`;
+    txt.textContent = `${new Date(h.d).toLocaleDateString('es', { day: 'numeric', month: 'short' })} · ${h.r ? result(h.w, h.n).replace('Ganaron', 'Iban ganando').replace('Ganó', 'Iba ganando') : result(h.w, h.n)} · ${h.s}${h.r ? ' (terminado a distancia)' : h.t ? ' (por tiempo)' : ''}`;
     x.className = 'del'; x.textContent = '×'; x.setAttribute('aria-label', 'Borrar este partido');
     x.onclick = () => { // el primer toque pregunta, el segundo borra
       if (x.classList.contains('sure')) { store.set('hist', store.get('hist', []).filter(m => m.d !== h.d)); fillSetup(); return; }

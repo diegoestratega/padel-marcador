@@ -76,6 +76,11 @@ body[data-mode=setup] :is(#board,#testbox),body:is([data-mode=board],[data-mode=
 .closed #closed,.nolink #nolink{display:grid}
 #nolink p{font-size:24px;line-height:1.3;color:#B4C0CB;margin:18px 0 26px}
 #nolink .btn{width:auto;margin:0 auto}
+#cres{margin:min(6vh,36px) auto 0;border-collapse:separate;border-spacing:8px;font-size:.62em}
+#cres th{text-align:left;padding-right:12px;font-weight:700;line-height:1.05;max-width:52vw;overflow-wrap:anywhere}
+#cres td{min-width:1.5em;padding:.12em .2em;border-radius:8px;background:var(--ball);color:var(--net)}
+#cres tr:last-child td{background:var(--court);color:var(--line)}
+#cpts{margin:8px 0 0;font-size:26px;color:#B4C0CB}
 .closed #board,.nolink #board{visibility:hidden}
 body:has(.over) #toast{bottom:92px}
 .over .low{display:none}
@@ -243,7 +248,7 @@ body:has(.over) #toast{bottom:92px}
 </div>
 <dialog id="ask"><h2>¿Cortar el partido?</h2><button class="btn main" id="finish">Terminar y guardar</button><button class="btn" id="yes">Empezar de cero sin guardar</button><button class="btn" id="no">Seguir jugando</button></dialog>
 <div id="nolink" role="alert">Sin internet. Conectate para seguir<p>El puntaje está guardado. Sigue solo cuando vuelve la conexión.</p><button class="btn" id="nomenu">Menú</button></div>
-<div id="closed" role="alert">Partido terminado remotamente</div>
+<div id="closed" role="alert">Partido terminado remotamente<table id="cres"></table><p id="cpts"></p></div>
 <dialog id="killbox" class="box"><h2 id="killh"></h2><p id="killp"></p><button class="btn main" id="killyes">Terminar partido</button><button class="btn" id="killno">Cerrar</button></dialog>
 <dialog id="sharebox"><h2>Mostrar en otro teléfono</h2><p>Escaneá esto con la cámara del otro teléfono, o escribí el código en la app.</p><div id="qr"></div><div id="mycode"></div><button class="btn main" id="sclose">Listo</button><button class="btn" id="send">Enviar el enlace</button><button class="btn" id="unshare">Dejar de compartir</button></dialog>
 <div id="toast" role="status"></div>
