@@ -24,7 +24,7 @@ export async function POST(request) {
   const me = await phoneState(b.key, b.pass), code = phoneCode(me.id);
   if (me.state === 'ok') return json({ state: 'ok', name: me.name, pass: passFor(me.id) });
   const name = (b.name || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
-  if (me.state === 'no' || me.state === 'error' || !name) return json({ state: me.state, code });
+  if (me.state === 'no' || me.state === 'error' || !name) return json({ state: me.state, code, mailed: !!me.ask?.mailed });
 
   const now = Date.now(), ask = { id: me.id, name, device: device(request.headers.get('user-agent') || ''), at: now, mailed: me.ask?.mailed || 0 };
   if (now - ask.mailed > AGAIN) {
