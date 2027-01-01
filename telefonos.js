@@ -31,7 +31,7 @@ async function load(note) {
     return set.length ? [el('h2', title), el('ul', '', set.map(row))] : [];
   }));
 }
-// Partidos en juego: se actualizan solos cada 10 segundos
+// Partidos en juego: se actualizan solos cada minuto y al volver a la página
 function showLive(phones) {
   const on = phones.filter(p => p.live).sort((a, b) => a.live.age - b.live.age);
   $('live').replaceChildren(el('h2', on.length ? 'En juego ahora' : 'Ningún partido en juego'), el('ul', '', on.map(p => {
@@ -43,10 +43,13 @@ function showLive(phones) {
     return el('li', '', [el('b', m.names.join(' vs ')), score, el('small', `Teléfono: ${p.name} · código ${p.code}`), sign, acts]);
   })));
 }
-setInterval(async () => {
+async function refresh() {
   if (document.hidden || busy || !token) return;
   try { const r = await call(); if (r.ok && !busy) showLive((await r.json()).phones); } catch {}
-}, 10000);
+}
+setInterval(refresh, 60000);
+document.addEventListener('visibilitychange', refresh);
+addEventListener('pageshow', e => { if (e.persisted) refresh(); });
 $('all').firstElementChild.onclick = e => { e.preventDefault(); location.href = location.pathname; };
 function el(tag, text, kids = []) { const e = document.createElement(tag); e.textContent = text; e.append(...kids); return e; }
 function row(p) {
